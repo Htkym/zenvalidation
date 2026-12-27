@@ -16,6 +16,24 @@ public sealed class EditContextTests
 #endif
 
     [Fact]
+    public async Task FullFallbackCanReplaceAnErrorOutsideTheMask()
+    {
+        await using var ui = new BunitContext();
+        var id = ValidationDescriptorRegistry.RegisterBlock([new(140, "Extra", "Extra", "Missing", "Required")]);
+        var result = ValidationResult.FromToken(new(id));
+        var validator = new ObservingValidator { Full = true, CheckAsync = (_, _) => new(result) };
+        ui.Services.AddSingleton<IAsyncValidator<Booking>>(validator);
+        var context = new EditContext(new Booking());
+        var component = ui.Render<ZenEditContextValidator<Booking>>(p => p.AddCascadingValue(context));
+        var email = context.Field(nameof(Booking.Email));
+        await component.InvokeAsync(() => context.NotifyFieldChanged(email));
+        Assert.Equal("Required", Assert.Single(context.GetValidationMessages(context.Field("Extra"))));
+        result = default;
+        await component.InvokeAsync(() => context.NotifyFieldChanged(email));
+        Assert.Empty(context.GetValidationMessages());
+    }
+
+    [Fact]
     public async Task EditingStartRevalidatesEndPreservesEmailAndSubmitChecksEverything()
     {
         await using var ui = new BunitContext();

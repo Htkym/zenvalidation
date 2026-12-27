@@ -238,27 +238,33 @@ public readonly struct ValidationResult
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ValidationResult FromIndexedFailures(int baseId, ulong bits, int prefix, int stride)
+    public static ValidationResult FromIndexedFailures(int baseId, ulong bits, ulong higher, int prefix, int stride)
     {
-        if (bits == 0)
+        if ((bits | higher) == 0)
             return default;
-        var first = IndexedToken(baseId, bits, prefix, stride);
-        bits &= bits - 1;
-        if (bits == 0)
+        var first = IndexedToken(baseId, ref bits, ref higher, prefix, stride);
+        if ((bits | higher) == 0)
             return new(in first);
-        var tokens = new ValidationToken[BitOperations.PopCount(bits)];
+        var tokens = new ValidationToken[BitOperations.PopCount(bits) + BitOperations.PopCount(higher)];
         for (int i = 0; i < tokens.Length; i++)
-        {
-            tokens[i] = IndexedToken(baseId, bits, prefix, stride);
-            bits &= bits - 1;
-        }
+            tokens[i] = IndexedToken(baseId, ref bits, ref higher, prefix, stride);
         return new(in first, tokens);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ValidationToken IndexedToken(int baseId, ulong bits, int prefix, int stride)
+    private static ValidationToken IndexedToken(int baseId, ref ulong bits, ref ulong higher, int prefix, int stride)
     {
-        int bit = BitOperations.TrailingZeroCount(bits);
+        int bit;
+        if (bits != 0)
+        {
+            bit = BitOperations.TrailingZeroCount(bits);
+            bits &= bits - 1;
+        }
+        else
+        {
+            bit = 64 + BitOperations.TrailingZeroCount(higher);
+            higher &= higher - 1;
+        }
         if (bit < prefix)
             return new(baseId + bit);
         var position = (uint)(bit - prefix);

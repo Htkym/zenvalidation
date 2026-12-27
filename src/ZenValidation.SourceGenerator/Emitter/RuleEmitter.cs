@@ -46,6 +46,7 @@ internal sealed partial class ValidatorEmitter
             var cascade = mode is not (Mode.Boolean or Mode.First) && g.Stop && steps.Length > 1;
             var count = mode switch
             {
+                Mode.Bits when g.Indices.Length != 0 => "(failures, higher)",
                 Mode.Bits or Mode.FilteredBits => "failures",
                 Mode.Tokens or Mode.Full => "written",
                 _ => "buf.Count"
@@ -88,7 +89,7 @@ internal sealed partial class ValidatorEmitter
         else
             Line($"if ({v} is not null) {{");
         if (mode == Mode.Bits)
-            Line($"if ({v}.Length > {(64 - _prefix) / _stride}) return __Wide({Arguments}, {v}, failures{(d.Key == null ? ", ruleSet" : "")});");
+            Line($"if ({v}.Length > {(128 - _prefix) / _stride}) return __Wide({Arguments}, {v}, failures{(d.Key == null ? ", ruleSet" : "")});");
         if (loop.Kind == "Enumerable")
         {
             Line($"int {i} = -1; foreach (var {item} in {v}) {{ ++{i};");
@@ -146,7 +147,7 @@ internal sealed partial class ValidatorEmitter
         if (mode == Mode.Boolean)
             Line("return false;");
         else if (mode == Mode.Bits && g.Indices.Length != 0)
-            Line($"failures |= 1UL << ({rule.Id} + {g.Indices[0]} * {_stride});");
+            Line($"int bit = {rule.Id} + {g.Indices[0]} * {_stride}; if (bit < 64) failures |= 1UL << bit; else higher |= 1UL << (bit - 64);");
         else if (mode is Mode.Bits or Mode.FilteredBits)
             Line($"failures |= 1UL << {rule.Id};");
         else if (mode == Mode.Full)

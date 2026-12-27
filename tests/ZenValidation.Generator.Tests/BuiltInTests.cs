@@ -84,8 +84,9 @@ public class BuiltInTests
     [InlineData(27)]
     [InlineData(28)]
     [InlineData(29)]
-    [InlineData(30)]
-    [InlineData(31)]
+    [InlineData(59)]
+    [InlineData(60)]
+    [InlineData(61)]
     [InlineData(80)]
     public void ArrayFallbackKeepsScalarAndCollectionOrder(int count)
     {

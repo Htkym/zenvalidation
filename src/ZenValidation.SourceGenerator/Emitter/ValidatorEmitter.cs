@@ -204,9 +204,9 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             {
                 _stride = d.Rules.Count(r => r.Group.Indices.Length == 1);
                 _prefix = d.Rules.Count - _stride;
-                Line("ulong failures = 0;");
+                Line("ulong failures = 0, higher = 0;");
                 WriteGroups(d.Groups, Mode.Bits);
-                Line($"return ValidationResult.FromIndexedFailures(__base, failures, {_prefix}, {_stride}); }}");
+                Line($"return ValidationResult.FromIndexedFailures(__base, failures, higher, {_prefix}, {_stride}); }}");
                 WideArray(d.Groups.Last(), tail, ruleArg);
             }
             else if (flat)
@@ -230,9 +230,12 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, false{rs});");
             Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, true{rs});");
         }
-        Line($"private {Modifier}ValidationResult __Collect({Parameters}, PropertyMask mask, bool failFast{ruleArg}) {{");
-        Line($"var buf = new ValidationBuffer(stackalloc ValidationToken[{(d.Rules.Count <= 8 && d.Children.Count == 0 && d.Groups.All(g => g.Steps.All(s => s.Loop == null)) ? 8 : 16)}], failFast);");
-        Line($"try {{ AppendErrors({Arguments}, ref buf, mask{rs}); return buf.ToResult(); }} finally {{ buf.Dispose(); }} }}");
+        if (!flat && (!simple || d.Key == null))
+        {
+            Line($"private {Modifier}ValidationResult __Collect({Parameters}, PropertyMask mask, bool failFast{ruleArg}) {{");
+            Line($"var buf = new ValidationBuffer(stackalloc ValidationToken[{(d.Rules.Count <= 8 && d.Children.Count == 0 && d.Groups.All(g => g.Steps.All(s => s.Loop == null)) ? 8 : 16)}], failFast);");
+            Line($"try {{ AppendErrors({Arguments}, ref buf, mask{rs}); return buf.ToResult(); }} finally {{ buf.Dispose(); }} }}");
+        }
         Line($"public {Modifier}void AppendErrors({Parameters}, ref ValidationBuffer buf, PropertyMask mask{ruleArg}) {{");
         WriteGroups(d.Groups, Mode.Sync);
         Line("}");

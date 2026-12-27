@@ -11,6 +11,7 @@ public sealed class ValidationSession<T> : IDisposable
     private readonly Lock _gate = new();
     private T? _model;
     private ulong _sequence;
+    private ulong _nextSync;
     private bool _disposed;
 
     public ValidationSession(IValidator<T> validator) => _sync = validator ?? throw new ArgumentNullException(nameof(validator));
@@ -34,6 +35,12 @@ public sealed class ValidationSession<T> : IDisposable
                 return false;
             }
         }
+    }
+
+    public IReadOnlyList<ValidationError> GetErrors()
+    {
+        lock (_gate)
+            return _errors.Count == 0 ? [] : _errors.Values.SelectMany(static list => list).ToArray();
     }
 
     public IReadOnlyList<ValidationError> GetErrors(ushort propertyId)
@@ -93,19 +100,44 @@ public sealed class ValidationSession<T> : IDisposable
 
     private ulong Begin(T model, PropertyMask mask)
     {
+        if (_async is null)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed), this);
+            return Interlocked.Increment(ref _nextSync);
+        }
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            if (!IsCurrent(model))
+            Mark(model, mask, checked(_sequence + 1));
+            return _sequence;
+        }
+    }
+
+    private void Mark(T model, PropertyMask mask, ulong generation)
+    {
+        if (!IsCurrent(model))
+        {
+            _model = model;
+            _errors.Clear();
+            if (_sequence != 0)
+                mask = PropertyMask.All;
+        }
+        _sequence = generation;
+        if (mask == PropertyMask.All)
+        {
+            Array.Fill(_generations, generation);
+            return;
+        }
+        MarkBits(mask.Low, 0);
+        MarkBits(mask.High, 64);
+
+        void MarkBits(ulong bits, int offset)
+        {
+            while (bits != 0)
             {
-                _model = model;
-                _errors.Clear();
-                Array.Clear(_generations);
+                _generations[offset + BitOperations.TrailingZeroCount(bits)] = generation;
+                bits &= bits - 1;
             }
-            var generation = checked(++_sequence);
-            while (!mask.IsEmpty)
-                _generations[TakeBit(ref mask)] = generation;
-            return generation;
         }
     }
 
@@ -113,7 +145,11 @@ public sealed class ValidationSession<T> : IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || !IsCurrent(model))
+            if (_disposed)
+                return default;
+            if (_async is null && generation > _sequence)
+                Mark(model, mask, generation);
+            else if (!IsCurrent(model))
                 return default;
             if (_sequence != generation)
             {
@@ -122,12 +158,15 @@ public sealed class ValidationSession<T> : IDisposable
                 while (!pending.IsEmpty)
                 {
                     var bit = TakeBit(ref pending);
-                    if (_generations[bit] == generation)
+                    if (_generations[bit] <= generation)
+                    {
+                        _generations[bit] = generation;
                         mask |= PropertyMask.FromBit(bit);
+                    }
                 }
             }
-            if (mask.IsEmpty)
-                return default;
+            if (mask.IsEmpty || result.IsValid && _errors.Count == 0)
+                return mask;
             if (mask == PropertyMask.All)
                 _errors.Clear();
             else if (_errors.Count > 0)
