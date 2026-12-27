@@ -28,14 +28,19 @@ var delivered = 0;
 using var subscription = subscriber.Subscribe((in Quantity item) => delivered += item.Count);
 #endif
 
-Run(1_000);
+Run(25_000);
+Quantity.Handled = 0;
+#if ZENDIATOR_21
+delivered = 0;
+#endif
 var start = GC.GetAllocatedBytesForCurrentThread();
 var checksum = Run(10_000);
 var bytes = GC.GetAllocatedBytesForCurrentThread() - start;
-if (checksum != 80_000 || bytes != 0 || Quantity.Handled != 11_000)
+if (checksum != 80_000 || bytes != 0 || Quantity.Handled != 10_000)
     throw new InvalidOperationException($"checksum={checksum}, allocated={bytes}, handled={Quantity.Handled}");
 #if ZENDIATOR_21
-if (delivered != 77_000) throw new InvalidOperationException($"delivered={delivered}");
+if (delivered != 70_000)
+    throw new InvalidOperationException($"delivered={delivered}");
 Console.WriteLine($"Zendiator.PubSub delivered={delivered}");
 #endif
 Console.WriteLine($"Zendiator Send checksum={checksum}, allocated={bytes} B");
