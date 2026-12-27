@@ -114,9 +114,10 @@ internal sealed partial class ValidatorEmitter
         else if (mode is Mode.Bits or Mode.FilteredBits) Line($"failures |= 1UL << {rule.Id};");
         else if (mode == Mode.Full)
         {
+            Line($"if (written++ == 0) first = new(__base + {rule.Id}{Indices(g)}); else {{");
             if (g.Indices.Length != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Group.Indices.Length != 0))
-                Line("if (written == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
-            Line($"tokens[written++] = new(__base + {rule.Id}{Indices(g)});");
+                Line("if (written - 2 == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
+            Line($"tokens[written - 2] = new(__base + {rule.Id}{Indices(g)}); }}");
         }
         else if (mode == Mode.First) Line($"return ValidationResult.FromToken(new ValidationToken(__base + {rule.Id}{Indices(g)}));");
         else if (mode == Mode.Tokens)

@@ -174,9 +174,9 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             }
             else
             {
-                Line("Span<ValidationToken> tokens = stackalloc ValidationToken[16]; ValidationToken[]? rented = null; int written = 0; try {");
+                Line("ValidationToken first = default; Span<ValidationToken> tokens = stackalloc ValidationToken[16]; ValidationToken[]? rented = null; int written = 0; try {");
                 WriteGroups(d.Groups, Mode.Full);
-                Line("return ValidationResult.FromTokens(tokens[..written]); } finally { if (rented != null) global::System.Buffers.ArrayPool<ValidationToken>.Shared.Return(rented); } }");
+                Line("return written <= 1 ? ValidationResult.FromToken(first) : ValidationResult.FromTokens(first, tokens[..(written - 1)]); } finally { if (rented != null) global::System.Buffers.ArrayPool<ValidationToken>.Shared.Return(rented); } }");
             }
             Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) {{");
             WriteGroups(d.Groups, Mode.First);

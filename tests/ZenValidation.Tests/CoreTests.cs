@@ -32,6 +32,23 @@ public class CoreTests
     }
 
     [Fact]
+    public void EmailSeparatorsMatchTheScalarContract()
+    {
+        const string alphabet = "abc.ABC1-+@é";
+        var segment = Gen.String[Gen.Int[0, alphabet.Length - 1].Select(i => alphabet[i]), 0, 9];
+        Gen.Select(segment, segment, segment, Gen.Bool, Gen.Char).Sample((left, middle, right, add, extra) =>
+        {
+            var input = left + (add ? "@" : "") + middle + "." + right + extra;
+            var parts = input.Split('@');
+            var valid = input.Length is >= 5 and <= 320 && parts.Length == 2 &&
+                parts[0].Length is > 0 and <= 64 && parts[1].Length >= 3 &&
+                parts[1].Contains('.') && parts.All(p => p[0] != '.' && p[^1] != '.') &&
+                !input.Any(ch => " \t\r\n\0<>()[]\\,;:\"".Contains(ch));
+            return ZenTextRules.IsValidEmail(input) == valid;
+        }, iter: 10000);
+    }
+
+    [Fact]
     public void DecimalPrecisionMatchesInvariantText()
     {
         Gen.Select(Gen.Decimal, Gen.Int[1, 29], Gen.Int[0, 28], Gen.Bool)
