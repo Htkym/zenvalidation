@@ -4,8 +4,14 @@ namespace ZenValidation.Generator.Tests;
 
 public sealed class Counter
 {
-    public int Left { get; set; }
-    public int Right { get; set; }
+    public int Left
+    {
+        get; set;
+    }
+    public int Right
+    {
+        get; set;
+    }
 }
 
 [ZenValidator]
@@ -27,7 +33,8 @@ public class SessionOrderingTests
         Action? reenter = null;
         var rules = new CounterRules(n =>
         {
-            if (n == 0) reenter?.Invoke();
+            if (n == 0)
+                reenter?.Invoke();
             return n > 0;
         });
         using var session = new ValidationSession<Counter>(rules);

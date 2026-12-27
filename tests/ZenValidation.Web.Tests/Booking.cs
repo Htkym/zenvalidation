@@ -40,7 +40,10 @@ internal sealed class ObservingValidator : IAsyncValidator<Booking>
         get; init;
     }
 
-    public bool Full { get; init; }
+    public bool Full
+    {
+        get; init;
+    }
     public PropertyMask GetAffectedMask(PropertyMask changedMask) => Full ? PropertyMask.All : BookingRules.GetAffectedMask(changedMask);
 
     public ValueTask<ValidationResult> ValidateAsync(Booking instance, CancellationToken cancellationToken = default, string? ruleSet = null)
