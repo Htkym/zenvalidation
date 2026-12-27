@@ -3,7 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
-    <Description>Validation contracts, rule definitions, schemas and compact validation results.</Description>
+    <Description>Dependency-free C# contracts for ZenValidation. Share validator interfaces, typed property tokens, validation schemas and compact error results across .NET projects.</Description>
+    <PackageTags>abstractions;validation-results;schema</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ZenValidation" />

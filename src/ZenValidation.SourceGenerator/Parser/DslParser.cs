@@ -30,17 +30,17 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
     private static ExpressionSyntax Arg(InvocationExpressionSyntax call, int index = 0)
         => call.ArgumentList.Arguments.Count > index ? call.ArgumentList.Arguments[index].Expression : throw new Unsupported(2, call);
 
-    public static ValidatorModel Parse(GeneratorAttributeSyntaxContext ctx, CancellationToken ct)
+    public static ParsedValidator Parse(GeneratorAttributeSyntaxContext ctx, CancellationToken ct)
     {
         var type = (INamedTypeSymbol)ctx.TargetSymbol;
         if (ctx.TargetNode is not ClassDeclarationSyntax cls || !cls.Modifiers.Any(SyntaxKind.PartialKeyword) ||
             type.BaseType is not { } parent || parent.OriginalDefinition.ToDisplayString() is not
                 ("ZenValidation.Validator<T>" or "ZenValidation.KeyedValidator<TKey, TMessage>") ||
             type.Arity != 0 || type.IsAbstract)
-            return new(type.ToDisplayString(), "", "", "", "", false, new([Issue.At(1, ctx.TargetNode)]));
+            return new(type.ToDisplayString(), null, new([Issue.At(1, ctx.TargetNode)]));
         var method = type.GetMembers("DefineRules").OfType<IMethodSymbol>().FirstOrDefault(m => m.IsOverride);
         if (method?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not MethodDeclarationSyntax syntax)
-            return new(type.ToDisplayString(), "", "", "", "", false, new([Issue.At(2, cls)]));
+            return new(type.ToDisplayString(), null, new([Issue.At(2, cls)]));
         var semantic = syntax.SyntaxTree == ctx.SemanticModel.SyntaxTree ? ctx.SemanticModel :
             ctx.SemanticModel.Compilation.GetSemanticModel(syntax.SyntaxTree);
         var parser = new DslParser(semantic, type, parent, ct);
@@ -55,15 +55,15 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         }
         var d = parser._definition;
         var valid = !parser._issues.Any(i => i.Code is not (7 or 9 or 10 or 12));
-        return new(d.Name, d.Model, valid ? ValidatorEmitter.Emit(d) : "", valid ? ValidatorEmitter.Register(d) : "",
-            valid ? ValidatorEmitter.Plan(d) : "", d.Async, new(parser._issues));
+        return new(d.Name, valid ? ValidatorSnapshot.Create(d) : null, new(parser._issues));
     }
 
     private void Read(MethodDeclarationSyntax method, ClassDeclarationSyntax cls)
     {
         var d = _definition;
         var ctors = owner.InstanceConstructors.Where(c => c.DeclaredAccessibility is Accessibility.Public or Accessibility.Internal).ToArray();
-        if (ctors.Length != 1) throw new Unsupported(11, cls);
+        if (ctors.Length != 1)
+            throw new Unsupported(11, cls);
         d.Parameters.AddRange(ctors[0].Parameters.Select(p => TypeName(p.Type)));
         d.Namespace = owner.ContainingNamespace.IsGlobalNamespace ? "" : owner.ContainingNamespace.ToDisplayString();
         d.ClassName = owner.Name;
@@ -85,17 +85,20 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
             {
                 if (member.IsStatic || member.DeclaredAccessibility is not (Accessibility.Public or Accessibility.Internal)
                     || member is not (IPropertySymbol { IsIndexer: false } or IFieldSymbol)
-                    || d.Members.Contains(member.Name)) continue;
+                    || d.Members.Contains(member.Name))
+                    continue;
                 d.Members.Add(member.Name);
                 _memberTypes.Add(member.Name, member is IPropertySymbol property ? property.Type : ((IFieldSymbol)member).Type);
                 var json = member.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() ==
                     "System.Text.Json.Serialization.JsonPropertyNameAttribute");
-                if (json?.ConstructorArguments.FirstOrDefault().Value is string key) d.JsonNames.Add(member.Name, key);
+                if (json?.ConstructorArguments.FirstOrDefault().Value is string key)
+                    d.JsonNames.Add(member.Name, key);
             }
         }
         ParseBody(method.Body ?? (SyntaxNode?)method.ExpressionBody?.Expression ?? throw new Unsupported(2, method),
             method.ParameterList.Parameters[0].Identifier.ValueText, new Context(d.Groups, "instance", "", -1, [], [], null));
-        if (d.Groups.Count == 0) throw new Unsupported(2, method);
+        if (d.Groups.Count == 0)
+            throw new Unsupported(2, method);
     }
 
     private sealed record Context(List<Group> Groups, string Instance, string Path, int Root, string[] Indices,
@@ -107,7 +110,8 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         {
             foreach (var statement in block.Statements)
             {
-                if (statement is not ExpressionStatementSyntax line) throw new Unsupported(2, statement);
+                if (statement is not ExpressionStatementSyntax line)
+                    throw new Unsupported(2, statement);
                 ParseBody(line.Expression, builder, context);
             }
             return;
@@ -128,10 +132,17 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         var first = chain.Peek();
         if (context.Element == null && Name(first) is "When" or "Unless" or "RuleSet")
         {
-            if (chain.Count != 1 || Arg(first, 1) is not LambdaExpressionSyntax config) throw new Unsupported(2, first);
+            if (chain.Count != 1 || Arg(first, 1) is not LambdaExpressionSyntax config)
+                throw new Unsupported(2, first);
             var next = Name(first) == "RuleSet"
-                ? context with { RuleSet = String(Arg(first)) }
-                : context with { Conditions = [.. context.Conditions, Condition(first, context.Instance)] };
+                ? context with
+                {
+                    RuleSet = String(Arg(first))
+                }
+                : context with
+                {
+                    Conditions = [.. context.Conditions, Condition(first, context.Instance)]
+                };
             ParseBody(config.Body, Parameter(config), next);
             return;
         }
@@ -156,7 +167,8 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         }
         else
         {
-            if (Name(chain.Pop()) is not ("For" or "ForMessage")) throw new Unsupported(2, first);
+            if (Name(chain.Pop()) is not ("For" or "ForMessage"))
+                throw new Unsupported(2, first);
             var path = Selector(Arg(first));
             group.ValueExpression = Access(context.Instance, path);
             group.Path = context.Path.Length == 0 ? path : context.Path + "." + path;
@@ -173,7 +185,8 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
             }
         }
         group.Member = group.Path.Split('.').Last().Split('[')[0];
-        if (context.Root < 0) Dependencies(group, body);
+        if (context.Root < 0)
+            Dependencies(group, body);
         while (chain.Count != 0)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -191,25 +204,32 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                 case "WithMessage":
                 case "WithErrorCode":
                     var last = group.Steps.LastOrDefault();
-                    if (last?.Rule == null) throw new Unsupported(2, call);
+                    if (last?.Rule == null)
+                        throw new Unsupported(2, call);
                     var arg = Arg(call);
-                    if (Name(call) == "WithSeverity") last.Rule.Severity = Integer(arg);
-                    else if (Name(call) == "WithErrorCode") last.Rule.Code = String(arg);
-                    else if (semantic.GetConstantValue(arg, cancellation).Value is string text) last.Rule.Message = text;
-                    else last.Rule.Dynamic = Helper(arg, context.Instance, group.Value);
+                    if (Name(call) == "WithSeverity")
+                        last.Rule.Severity = Integer(arg);
+                    else if (Name(call) == "WithErrorCode")
+                        last.Rule.Code = String(arg);
+                    else if (semantic.GetConstantValue(arg, cancellation).Value is string text)
+                        last.Rule.Message = text;
+                    else
+                        last.Rule.Dynamic = Helper(arg, context.Instance, group.Value);
                     break;
                 case "ForEach":
                 case "ForEachValue":
                     var element = ((IMethodSymbol)semantic.GetSymbolInfo(call, cancellation).Symbol!).TypeArguments[0];
-                    if (Arg(call) is not LambdaExpressionSyntax configure) throw new Unsupported(2, call);
+                    if (Arg(call) is not LambdaExpressionSyntax configure)
+                        throw new Unsupported(2, call);
                     var index = "i" + _next++;
                     var kind = CollectionKind(property);
-                    var loop = new Loop(index, kind, element.IsReferenceType && Name(call) == "ForEach");
+                    var loop = new Loop(index, kind, element.IsReferenceType && Name(call) == "ForEach", TypeName(property));
                     var nested = new Context(loop.Groups, Name(call) == "ForEach" ? "item" + index : context.Instance,
                         group.Path + "[{" + context.Indices.Length + "}]", group.Root, [.. context.Indices, index], [], context.RuleSet,
                         Name(call) == "ForEachValue" ? element : null);
                     ParseBody(configure.Body, Parameter(configure), nested);
-                    if (loop.Groups.Count == 0) throw new Unsupported(2, call);
+                    if (loop.Groups.Count == 0)
+                        throw new Unsupported(2, call);
                     group.Steps.Add(new(Loop: loop));
                     break;
                 case "SetValidator":
@@ -222,12 +242,14 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                     break;
             }
         }
-        if (group.Steps.Count == 0) throw new Unsupported(2, first);
+        if (group.Steps.Count == 0)
+            throw new Unsupported(2, first);
     }
 
     private static bool DirectCall(InvocationExpressionSyntax call)
     {
-        if (((MemberAccessExpressionSyntax)call.Expression).Name is not IdentifierNameSyntax) return false;
+        if (((MemberAccessExpressionSyntax)call.Expression).Name is not IdentifierNameSyntax)
+            return false;
         return Name(call) switch
         {
             "For" or "ForMessage" => call.ArgumentList.Arguments.Count == 1 && call.ArgumentList.Arguments[0] is { Expression: LambdaExpressionSyntax, NameColon: null },
@@ -239,16 +261,18 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
     private int Member(string name)
     {
         var members = _definition.Members;
-        if (!members.Contains(name)) members.Add(name);
+        if (!members.Contains(name))
+            members.Add(name);
         return members.IndexOf(name);
     }
 
     private static string CollectionKind(ITypeSymbol type)
     {
-        if (type is IArrayTypeSymbol) return "Length";
-        if (type.OriginalDefinition.ToDisplayString() == "System.Collections.Immutable.ImmutableArray<T>") return "Immutable";
+        if (type is IArrayTypeSymbol)
+            return "Length";
+        if (type.OriginalDefinition.ToDisplayString() == "System.Collections.Immutable.ImmutableArray<T>")
+            return "Immutable";
         return type.OriginalDefinition.ToDisplayString() is "System.Collections.Generic.IReadOnlyList<T>" or
             "System.Collections.Generic.List<T>" or "System.Collections.Generic.IList<T>" ? "Count" : "Enumerable";
     }
 }
-

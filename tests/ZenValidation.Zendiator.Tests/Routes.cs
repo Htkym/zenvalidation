@@ -114,3 +114,20 @@ public sealed record Dynamic(int Number) : INotification;
 #endif
 
 public sealed class BatchRoutes;
+
+public static class Other
+{
+    public sealed class Mediator
+    {
+        public int SendAll(in Lookup request, CancellationToken token) => -request.Number;
+        public ValueTask<int> SendAllAsync(ParallelLookup request, CancellationToken token) => new(-request.Number);
+    }
+}
+
+public readonly record struct OtherLookup(int Number) : ISyncMultiRequest<int>
+{
+    public static implicit operator Lookup(OtherLookup message) => new(message.Number);
+
+    [Handler]
+    public static int Handle(OtherLookup request) => -request.Number;
+}

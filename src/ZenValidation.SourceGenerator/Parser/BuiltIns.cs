@@ -16,7 +16,7 @@ internal sealed partial class DslParser
         var nullable = property is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
         var type = nullable ? ((INamedTypeSymbol)property).TypeArguments[0] : property;
         var value = nullable ? v + ".Value" : v;
-        var guarded = g.Stop && g.Steps.Any(s => s.Rule?.Name == "NotNull" ||
+        var guarded = name == "Email" && g.Stop && g.Steps.Any(s => s.Rule?.Name == "NotNull" ||
             (s.Rule?.Name == "NotEmpty" && property.SpecialType == SpecialType.System_String));
         var guard = !guarded && (nullable || type.IsReferenceType) ? v + " is not null && " : "";
         var id = _definition.Rules.Count;
@@ -28,7 +28,8 @@ internal sealed partial class DslParser
                 var required = name == "NotNull";
                 var nullRule = Make(nullable || type.IsReferenceType ? v + (required ? " is null" : " is not null") :
                     required ? "false" : "true", required ? "must not be null" : "must be null");
-                if (required) nullRule.Constraints["IsRequired"] = "true";
+                if (required)
+                    nullRule.Constraints["IsRequired"] = "true";
                 return nullRule;
             case "Empty":
             case "NotEmpty":
@@ -48,13 +49,16 @@ internal sealed partial class DslParser
             case "MaxLength":
                 var min = name == "MaxLength" ? 0 : Integer(Arg(call));
                 var max = name == "MinLength" ? int.MaxValue : Integer(Arg(call, name == "Length" ? 1 : 0));
-                if (min < 0 || max < min) throw new Unsupported(5, call);
+                if (min < 0 || max < min)
+                    throw new Unsupported(5, call);
                 var test = min == 0 ? $"{v}.Length > {max}" : max == int.MaxValue ? $"{v}.Length < {min}" :
                     $"unchecked((uint)({v}.Length - {min})) > {max - min}U";
                 var length = Make(guard + test, min == 0 ? $"must be {max} characters or fewer" :
                     max == int.MaxValue ? $"must have at least {min} characters" : $"must have between {min} and {max} characters");
-                if (min > 0) length.Constraints["MinLength"] = min.ToString(CultureInfo.InvariantCulture);
-                if (max < int.MaxValue) length.Constraints["MaxLength"] = max.ToString(CultureInfo.InvariantCulture);
+                if (min > 0)
+                    length.Constraints["MinLength"] = min.ToString(CultureInfo.InvariantCulture);
+                if (max < int.MaxValue)
+                    length.Constraints["MaxLength"] = max.ToString(CultureInfo.InvariantCulture);
                 return length;
             case "Email":
                 var email = Make(guard + $"!global::ZenValidation.Internal.ZenTextRules.IsValidEmail({v})", "is not a valid email address");
@@ -65,25 +69,32 @@ internal sealed partial class DslParser
                 string regex;
                 if (pattern != null)
                 {
-                    try { _ = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1)); }
+                    try
+                    {
+                        _ = new Regex(pattern, RegexOptions.None, TimeSpan.FromSeconds(1));
+                    }
                     catch (ArgumentException) { throw new Unsupported(4, call); }
                     _issues.Add(Issue.At(10, call));
                     regex = "__Regex" + id;
                     _definition.Helpers.Add($"private static readonly global::System.Text.RegularExpressions.Regex {regex} = new({Quote(pattern)}, global::System.Text.RegularExpressions.RegexOptions.None, global::System.TimeSpan.FromSeconds(1));");
                 }
-                else regex = Helper(Arg(call));
+                else
+                    regex = Helper(Arg(call));
                 var match = Make(guard + $"!{regex}.IsMatch({v}.AsSpan())", "has an invalid format");
-                if (pattern != null) match.Constraints["Pattern"] = Quote(pattern);
+                if (pattern != null)
+                    match.Constraints["Pattern"] = Quote(pattern);
                 return match;
             case "PrecisionScale":
                 var precision = Integer(Arg(call));
                 var scale = Integer(Arg(call, 1));
-                if (precision <= 0 || scale < 0 || scale > precision) throw new Unsupported(5, call);
+                if (precision <= 0 || scale < 0 || scale > precision)
+                    throw new Unsupported(5, call);
                 var trim = call.ArgumentList.Arguments.Count == 3 ? Constant(Arg(call, 2)) : "false";
                 return Make(guard + $"global::ZenValidation.Internal.ZenDecimalRules.ExceedsPrecisionScale({value}, {precision}, {scale}, {trim})",
                     $"must fit precision {precision} and scale {scale}");
             case "IsInEnum":
-                if (type.TypeKind != TypeKind.Enum) throw new Unsupported(2, call);
+                if (type.TypeKind != TypeKind.Enum)
+                    throw new Unsupported(2, call);
                 var fields = type.GetMembers().OfType<IFieldSymbol>().Where(f => f.HasConstantValue)
                     .GroupBy(f => f.ConstantValue).Select(set => TypeName(type) + ".@" + set.First().Name).ToArray();
                 bool flags = type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.FlagsAttribute");
@@ -113,10 +124,14 @@ internal sealed partial class DslParser
 
     private static string Empty(ITypeSymbol type, string value)
     {
-        if (type.SpecialType == SpecialType.System_String) return $"string.IsNullOrWhiteSpace({value})";
-        if (type.ToDisplayString() == "System.Guid") return $"{value} == global::System.Guid.Empty";
-        if (type is IArrayTypeSymbol) return $"{value} is null or {{ Length: 0 }}";
-        if (CollectionKind(type) == "Immutable") return $"{value}.IsDefaultOrEmpty";
+        if (type.SpecialType == SpecialType.System_String)
+            return $"string.IsNullOrWhiteSpace({value})";
+        if (type.ToDisplayString() == "System.Guid")
+            return $"{value} == global::System.Guid.Empty";
+        if (type is IArrayTypeSymbol)
+            return $"{value} is null or {{ Length: 0 }}";
+        if (CollectionKind(type) == "Immutable")
+            return $"{value}.IsDefaultOrEmpty";
         if (type is INamedTypeSymbol named)
         {
             var interfaces = named.AllInterfaces.Concat(new[] { named }).Select(i => i.OriginalDefinition.ToDisplayString()).ToArray();
@@ -139,9 +154,11 @@ internal sealed partial class DslParser
                 return TypeName(symbol.ContainingType!) + ".@" + symbol.Name;
             throw new Unsupported(2, expression);
         }
-        if (constant.Value == null) return "null";
+        if (constant.Value == null)
+            return "null";
         var type = semantic.GetTypeInfo(expression, cancellation).Type;
-        if (type?.TypeKind == TypeKind.Enum) return "(" + TypeName(type) + ")" + constant.Value;
+        if (type?.TypeKind == TypeKind.Enum)
+            return "(" + TypeName(type) + ")" + constant.Value;
         return constant.Value switch
         {
             string text => Quote(text),
@@ -160,7 +177,8 @@ internal sealed partial class DslParser
         var v = g.Value;
         var arg = Arg(call);
         var path = arg is LambdaExpressionSyntax ? Selector(arg) : null;
-        if (path == g.Path) _issues.Add(Issue.At(9, arg));
+        if (path == g.Path)
+            _issues.Add(Issue.At(9, arg));
         var rhs = path == null ? Constant(arg) : Access(g.Instance, path);
         var nameOfArg = path ?? Convert.ToString(semantic.GetConstantValue(arg, cancellation).Value, CultureInfo.InvariantCulture) ?? rhs;
         Rule Make(string condition, string description) => new(_definition.Rules.Count, g, name, condition, $"'{g.Member}' {description}.");
@@ -192,9 +210,11 @@ internal sealed partial class DslParser
         var rule = Make(guard + condition, description);
         void Bound(string key, object? bound)
         {
-            if (bound == null || bound is string or char or bool) return;
+            if (bound == null || bound is string or char or bool)
+                return;
             rule.Constraints[key] = Convert.ToDouble(bound, CultureInfo.InvariantCulture).ToString("R", CultureInfo.InvariantCulture) + "d";
-            if (strict) rule.Constraints["Exclusive" + key] = "true";
+            if (strict)
+                rule.Constraints["Exclusive" + key] = "true";
         }
         Bound(lower ? "Minimum" : "Maximum", a);
         Bound("Maximum", b);

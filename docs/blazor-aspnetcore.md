@@ -1,4 +1,4 @@
-# Validate forms and HTTP requests
+# Validate Blazor forms and ASP.NET Core Minimal APIs
 
 Use `ZenValidation.Blazor` in a Blazor app and `ZenValidation.AspNetCore` in a Minimal API host.
 Register validators in each app with `builder.Services.AddZenValidation()`.
@@ -69,14 +69,15 @@ A submit always checks the full model. A later edit, a new submission or a repla
 The component cancels obsolete work and checks the session generation even when a validator ignores cancellation.
 Independent fields can complete in either order.
 
-The .NET 10 component also handles `EditContext.OnValidationRequested`.
+The component also handles `EditContext.OnValidationRequested`.
 A direct form validation request returns a failure while asynchronous rules are pending, so it cannot submit unchecked data.
 Use the component's awaitable method for asynchronous rules on both .NET 10 and .NET 11.
 The method includes messages from other synchronous `EditContext` validators.
 
 ## Reject invalid Minimal API requests
 
-Register the schema transformer with the same type pair that owns the generated validation schema.
+Use an ASP.NET Core host with `Microsoft.AspNetCore.OpenApi` matching the runtime. Register the schema transformer for the model and validator declared above.
+Put the top-level statements before the type declarations in `Program.cs`.
 
 ```csharp
 using ZenValidation.AspNetCore;

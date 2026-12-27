@@ -23,11 +23,15 @@ public delegate string PropertyMessageFactory<T, in TProp>(in T instance, TProp 
 public readonly ref struct RuleBuilder<T>
 {
     public PropertyRuleBuilder<T, TProp> For<TProp>(Func<T, TProp> selector) => default;
-    public void When(Func<T, bool> condition, Action<RuleBuilder<T>> configure) { }
+    public void When(Func<T, bool> condition, Action<RuleBuilder<T>> configure)
+    {
+    }
     public void When(RefPredicate<T> condition, Action<RuleBuilder<T>> configure)
     {
     }
-    public void Unless(Func<T, bool> condition, Action<RuleBuilder<T>> configure) { }
+    public void Unless(Func<T, bool> condition, Action<RuleBuilder<T>> configure)
+    {
+    }
     public void Unless(RefPredicate<T> condition, Action<RuleBuilder<T>> configure)
     {
     }

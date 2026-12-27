@@ -1,0 +1,27 @@
+# ZenValidation
+
+> ZenValidation is an MIT-licensed, source-generated C# validation library for .NET 10 and .NET 11. Define fluent rules in a partial Validator<T> class. The Roslyn generator emits static methods or injectable validators and supports Native AOT.
+
+Install ZenValidation in the project that declares validators. ZenValidation.Abstractions alone supplies contracts. C# 14 is the minimum language version. The generated build plan is obj/ZenValidationPlan.md.
+
+## Get started
+
+- [C# order example](README.md) shows how to install the library and validate a collection.
+- [日本語ガイド](README.ja.md)では導入、入力検証、性能比較を説明しています。
+- [First application](docs/getting-started.md) covers the local NuGet feed, IsValid, ValidateFirst, ValidateTokens, AddZenValidation and Native AOT.
+- [Migrate from FluentValidation](docs/migrating-from-fluentvalidation.md) shows how to replace AbstractValidator, RuleFor and RuleForEach.
+
+## Validation APIs
+
+- [Rule reference](docs/rules.md) covers null handling, comparisons, When, RuleSet, CascadeMode, MustAsync and ValidationSession.
+- [Blazor and ASP.NET Core](docs/blazor-aspnetcore.md) explains ZenEditContextValidator, EditForm, WithZenValidation, HTTP 400 and OpenAPI.
+- [Zendiator](docs/zendiator.md) covers ValidateInline, Validated<T>, SendAll, route guards and the separate 2.1 Pub/Sub build.
+- [Compiler diagnostics](docs/diagnostics.md) lists ZVAL0001 through ZVAL0012 and ZVAL2001 through ZVAL2006.
+
+## Source and measurements
+
+- [RuleBuilder](src/ZenValidation.Abstractions/Dsl/RuleBuilder.cs) defines the supported methods.
+- [Validator contracts](src/ZenValidation.Abstractions/IValidator.cs) define sync, async and keyed validators.
+- [Validation results](src/ZenValidation.Abstractions/ValidationPrimitives.cs) define tokens, descriptors, error paths and messages.
+- [Allocation tests](tests/ZenValidation.Allocation.Tests/AllocationTests.cs) cover caller buffers and completed asynchronous checks.
+- [Benchmarks](docs/benchmarks.md) compare handwritten C# and five libraries on .NET 10 and .NET 11, with raw measurements and allocation limits.

@@ -36,9 +36,19 @@ public class AllocationTests
     public void GeneratedResultAndCallerBuffersHaveExactCosts()
     {
         var good = new Cart("OK", 10, 0, [new(1, 10), new(1, 10), new(1, 10)]);
-        var one = good with { Lines = [new(1, 10), new(1, 10), new(1, 0)] };
-        var three = one with { Discount = 11, Customer = "" };
-        var four = three with { Lines = [new(1, 10), new(1, 10), new(0, 0)] };
+        var one = good with
+        {
+            Lines = [new(1, 10), new(1, 10), new(1, 0)]
+        };
+        var three = one with
+        {
+            Discount = 11,
+            Customer = ""
+        };
+        var four = three with
+        {
+            Lines = [new(1, 10), new(1, 10), new(0, 0)]
+        };
         Assert.Equal("Lines[2].UnitPrice", CartValidator.Validate(one)[0].PropertyPath);
         Assert.Equal("DISCOUNT", CartValidator.Validate(four)[1].ErrorCode);
         Check(() => CartValidator.Validate(good).Count, 0, 0);
@@ -48,7 +58,10 @@ public class AllocationTests
         Check(() => CartValidator.ValidateFirst(four).Count, 1, 0);
         Check(() => CartValidator.ValidateTokens(four, stackalloc ValidationToken[4]), 4, 0);
         Check(() => CartValidator.ValidateTokens(four, stackalloc ValidationToken[1]), 4, 0);
-        var many = good with { Lines = Enumerable.Repeat(new Line(0, 0), 32).ToArray() };
+        var many = good with
+        {
+            Lines = Enumerable.Repeat(new Line(0, 0), 32).ToArray()
+        };
         Assert.Equal("Lines[31].UnitPrice", CartValidator.Validate(many)[63].PropertyPath);
         Check(() => CartValidator.ValidateTokens(many, stackalloc ValidationToken[64]), 64, 0);
     }
@@ -70,10 +83,12 @@ public class AllocationTests
     private static void Check(Func<int> run, int expected, int bytes)
     {
         const int iterations = 10000;
-        for (int i = 0; i < iterations; i++) run();
+        for (int i = 0; i < iterations; i++)
+            run();
         var before = GC.GetAllocatedBytesForCurrentThread();
         int count = 0;
-        for (int i = 0; i < iterations; i++) count += run();
+        for (int i = 0; i < iterations; i++)
+            count += run();
         var actual = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(expected * iterations, count);
         Assert.Equal(bytes * iterations, actual);

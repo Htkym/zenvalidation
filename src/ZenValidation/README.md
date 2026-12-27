@@ -1,0 +1,41 @@
+# ZenValidation for .NET 10 and .NET 11
+
+ZenValidation is a source-generated C# validation library with a fluent API for DTOs, nested objects and collections.
+This package includes the Roslyn generator and references ZenValidation.Abstractions. Use C# 14 or later.
+
+## Validate an order
+
+Replace `Program.cs` in a console app with this example.
+
+```csharp
+using ZenValidation;
+
+var order = new Order("Ada", [new(2), new(0)]);
+var result = OrderValidator.Validate(order);
+foreach (var error in result)
+    Console.WriteLine($"{error.PropertyPath} {error.ErrorCode}");
+
+public record Order(string Customer, Line[] Lines);
+public record Line(int Quantity);
+
+[ZenValidator]
+public sealed partial class OrderValidator : Validator<Order>
+{
+    protected override void DefineRules(RuleBuilder<Order> rules)
+    {
+        rules.For(x => x.Customer).NotEmpty().MaxLength(32);
+        rules.For(x => x.Lines).NotEmpty().ForEach<Line>(line =>
+            line.For(x => x.Quantity).GreaterThan(0).WithErrorCode("POSITIVE"));
+    }
+}
+```
+
+The program prints `Lines[1].Quantity POSITIVE`. Use `ValidateFirst` for one failure, `IsValid` for a boolean or `ValidateTokens` for a caller-owned span.
+Inspect `obj/ZenValidationPlan.md` to see which properties each rule reads.
+
+Use `services.AddZenValidation()` to register injectable validators in the declaring assembly.
+Asynchronous rules use `IAsyncValidator<T>`. The core supports Native AOT.
+
+[Getting started](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md) · [Rule reference](https://github.com/Htkym/zenvalidation/blob/main/docs/rules.md) · [FluentValidation migration](https://github.com/Htkym/zenvalidation/blob/main/docs/migrating-from-fluentvalidation.md) · [Benchmarks](https://github.com/Htkym/zenvalidation/blob/main/docs/benchmarks.md)
+
+[日本語](https://github.com/Htkym/zenvalidation/blob/main/README.ja.md) · [Source and issues](https://github.com/Htkym/zenvalidation)

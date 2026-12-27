@@ -5,62 +5,91 @@ namespace ZenValidation.SourceGenerator;
 
 internal sealed partial class ValidatorEmitter
 {
-    private enum Mode { Boolean, Sync, Preflight, Async, Full, Bits, FilteredBits, Tokens, First }
-
-    private static bool Include(Step step, Mode mode)
+    private enum Mode
     {
-        if (mode is not (Mode.Preflight or Mode.Async)) return true;
-        if (step.Loop != null) return step.Loop.Groups.Any(g => g.Steps.Any(s => Include(s, mode)));
+        Boolean, Sync, Preflight, Async, Full, Buffered, Bits, FilteredBits, Tokens, First
+    }
+
+    private static bool Include(StepModel step, Mode mode)
+    {
+        if (mode is not (Mode.Preflight or Mode.Async))
+            return true;
+        if (step.Loop != null)
+            return step.Loop.Groups.Any(g => g.Steps.Any(s => Include(s, mode)));
         return (step.Rule?.Async ?? step.Child!.Async) == (mode == Mode.Async);
     }
 
-    private void WriteGroups(List<Group> groups, Mode mode)
+    private void WriteGroups(IEnumerable<GroupModel> groups, Mode mode)
     {
         foreach (var g in groups)
         {
             var steps = g.Steps.Where(s => Include(s, mode)).ToArray();
-            if (steps.Length == 0) continue;
+            if (steps.Length == 0)
+                continue;
             var conditions = new List<string>();
-            if (g.Indices.Length == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits) conditions.Add(Mask(g.Root, "mask"));
+            if (g.Indices.Count == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits)
+                conditions.Add(Mask(g.Root, "mask"));
             var scoped = d.Key == null && AllGroups(d.Groups).Any(x => x.RuleSet != null);
             var selected = $"(ruleSet == {(g.RuleSet == null ? "null" : DslParser.Quote(g.RuleSet))} || ruleSet == \"*\")";
             var nestedSets = steps.Any(s => s.Loop != null);
-            if (scoped && !nestedSets) conditions.Add(selected);
+            if (scoped && !nestedSets)
+                conditions.Add(selected);
             var track = g.Stop && g.Steps.Any(s => Include(s, Mode.Preflight)) && g.Steps.Any(s => Include(s, Mode.Async));
             var key = $"{g.Value.Substring(1)}, [{string.Join(", ", g.Indices)}]";
-            if (track && mode == Mode.Async) conditions.Add($"!buf.Stopped({key})");
+            if (track && mode == Mode.Async)
+                conditions.Add($"!buf.Stopped({key})");
             conditions.AddRange(g.Conditions);
-            if (conditions.Count != 0) Line($"if ({string.Join(" && ", conditions)})");
+            if (conditions.Count != 0)
+                Line($"if ({string.Join(" && ", conditions)})");
             Line("{");
             Line($"var {g.Value} = {g.ValueExpression};");
             var cascade = mode is not (Mode.Boolean or Mode.First) && g.Stop && steps.Length > 1;
-            var count = mode switch { Mode.Bits or Mode.FilteredBits => "failures", Mode.Tokens or Mode.Full => "written", _ => "buf.Count" };
-            if (cascade || track && mode == Mode.Preflight) Line($"var before{g.Value} = {count};");
+            var count = mode switch
+            {
+                Mode.Bits when g.Indices.Count != 0 => "(failures, higher)",
+                Mode.Bits or Mode.FilteredBits => "failures",
+                Mode.Tokens or Mode.Full => "written",
+                _ => "buf.Count"
+            };
+            if (cascade || track && mode == Mode.Preflight)
+                Line($"var before{g.Value} = {count};");
             for (int i = 0; i < steps.Length; i++)
             {
                 var step = steps[i];
-                if (cascade && i > 0) Line($"if ({count} == before{g.Value}) {{");
-                if (scoped && nestedSets && step.Loop == null) Line($"if ({selected}) {{");
-                if (step.Loop != null) WriteLoop(g, step.Loop, mode);
-                else if (step.Child != null) WriteChild(g, step.Child, mode);
-                else WriteRule(g, step.Rule!, mode);
-                if (scoped && nestedSets && step.Loop == null) Line("}");
-                if (cascade && i > 0) Line("}");
+                if (cascade && i > 0)
+                    Line($"if ({count} == before{g.Value}) {{");
+                if (scoped && nestedSets && step.Loop == null)
+                    Line($"if ({selected}) {{");
+                if (step.Loop != null)
+                    WriteLoop(g, step.Loop, mode);
+                else if (step.Child != null)
+                    WriteChild(g, step.Child, mode);
+                else
+                    WriteRule(g, step.Rule!, mode);
+                if (scoped && nestedSets && step.Loop == null)
+                    Line("}");
+                if (cascade && i > 0)
+                    Line("}");
             }
-            if (track && mode == Mode.Preflight) Line($"if (before{g.Value} != buf.Count) buf.Stop({key});");
+            if (track && mode == Mode.Preflight)
+                Line($"if (before{g.Value} != buf.Count) buf.Stop({key});");
             Line("}");
         }
     }
 
-    private static string Indices(Group g) => string.Concat(g.Indices.Take(2).Select(index => ", " + index));
+    private static string Indices(GroupModel g) => string.Concat(g.Indices.Take(2).Select(index => ", " + index));
 
-    private void WriteLoop(Group g, Loop loop, Mode mode)
+    private void WriteLoop(GroupModel g, LoopModel loop, Mode mode)
     {
         var v = g.Value;
         var i = loop.Index;
         var item = "item" + i;
-        if (loop.Kind == "Immutable") Line($"if (!{v}.IsDefaultOrEmpty) {{");
-        else Line($"if ({v} is not null) {{");
+        if (loop.Kind == "Immutable")
+            Line($"if (!{v}.IsDefaultOrEmpty) {{");
+        else
+            Line($"if ({v} is not null) {{");
+        if (mode == Mode.Bits)
+            Line($"if ({v}.Length > {(128 - _prefix) / _stride}) return __Wide({Arguments}, {v}, failures{(d.Key == null ? ", ruleSet" : "")});");
         if (loop.Kind == "Enumerable")
         {
             Line($"int {i} = -1; foreach (var {item} in {v}) {{ ++{i};");
@@ -71,18 +100,20 @@ internal sealed partial class ValidatorEmitter
             Line($"for (int {i} = 0; {i} < {v}.{count}; {i}++) {{");
             Line($"var {item} = {v}[{i}];");
         }
-        if (loop.Guard) Line($"if ({item} is null) continue;");
+        if (loop.Guard)
+            Line($"if ({item} is null) continue;");
         WriteGroups(loop.Groups, mode);
         Line("} }");
     }
 
-    private void WriteChild(Group g, Child child, Mode mode)
+    private void WriteChild(GroupModel g, Child child, Mode mode)
     {
         var v = g.Value;
         Line(child.Nullable ? $"if ({v} is not null) {{" : "{");
         var receiver = child.Receiver;
         var rs = d.Key != null || g.RuleSet != null ? "null" : "ruleSet";
-        if (mode == Mode.Boolean) Line($"if (!{receiver}.IsValid(in {v}, {rs})) return false;");
+        if (mode == Mode.Boolean)
+            Line($"if (!{receiver}.IsValid(in {v}, {rs})) return false;");
         else if (mode == Mode.Sync)
         {
             Line("int offset = buf.Count;");
@@ -93,14 +124,15 @@ internal sealed partial class ValidatorEmitter
         {
             if (child.Async)
                 Line($"var result = await (failFast ? {receiver}.ValidateFirstAsync({v}, cancellationToken, {rs}) : {receiver}.ValidateAsync({v}, cancellationToken, {rs})).ConfigureAwait(false);");
-            else Line($"var result = failFast ? {receiver}.ValidateFirst(in {v}, {rs}) : {receiver}.Validate(in {v}, {rs});");
+            else
+                Line($"var result = failFast ? {receiver}.ValidateFirst(in {v}, {rs}) : {receiver}.Validate(in {v}, {rs});");
             Line($"foreach (var error in result) buf.AddChild(error, __path{child.Id}, [{string.Join(", ", g.Indices)}]);");
             Line("if (failFast && buf.Count != 0) return buf.ToResult();");
         }
         Line("}");
     }
 
-    private void WriteRule(Group g, Rule rule, Mode mode)
+    private void WriteRule(GroupModel g, RuleModel rule, Mode mode)
     {
         var condition = rule.Condition;
         if (rule.Async)
@@ -112,21 +144,26 @@ internal sealed partial class ValidatorEmitter
             condition = "!valid" + rule.Id;
         }
         Line($"if ({condition}) {{");
-        if (mode == Mode.Boolean) Line("return false;");
-        else if (mode is Mode.Bits or Mode.FilteredBits) Line($"failures |= 1UL << {rule.Id};");
+        if (mode == Mode.Boolean)
+            Line("return false;");
+        else if (mode == Mode.Bits && g.Indices.Count != 0)
+            Line($"int bit = {rule.Id} + {g.Indices[0]} * {_stride}; if (bit < 64) failures |= 1UL << bit; else higher |= 1UL << (bit - 64);");
+        else if (mode is Mode.Bits or Mode.FilteredBits)
+            Line($"failures |= 1UL << {rule.Id};");
         else if (mode == Mode.Full)
         {
             Line($"if (written++ == 0) first = new(__base + {rule.Id}{Indices(g)}); else {{");
-            if (g.Indices.Length != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Group.Indices.Length != 0))
+            if (g.Indices.Count != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Arity != 0))
                 Line("if (written - 2 == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
             Line($"tokens[written - 2] = new(__base + {rule.Id}{Indices(g)}); }}");
         }
-        else if (mode == Mode.First) Line($"return ValidationResult.FromToken(new ValidationToken(__base + {rule.Id}{Indices(g)}));");
+        else if (mode == Mode.First)
+            Line($"return ValidationResult.FromToken(new ValidationToken(__base + {rule.Id}{Indices(g)}));");
         else if (mode == Mode.Tokens)
             Line($"if ((uint)written < (uint)destination.Length) destination[written] = new(__base + {rule.Id}{Indices(g)}); written++;");
         else
         {
-            var deep = g.Indices.Length > 2 ? ", [" + string.Join(", ", g.Indices) + "]" : "";
+            var deep = g.Indices.Count > 2 ? ", [" + string.Join(", ", g.Indices) + "]" : "";
             if (rule.Dynamic == null && deep.Length == 0)
                 Line($"buf.Add(__base + {rule.Id}{Indices(g)});");
             else
@@ -135,7 +172,8 @@ internal sealed partial class ValidatorEmitter
                     Line($"if (buf.TokensOnly) buf.Add(__base + {rule.Id}{Indices(g)}); else");
                 Line($"buf.AddDynamic(__base + {rule.Id}, {rule.Dynamic ?? "null"}{Indices(g)}{deep});");
             }
-            Line(mode == Mode.Sync ? "if (buf.ShouldStop) return;" : "if (failFast) return buf.ToResult();");
+            if (mode != Mode.Buffered)
+                Line(mode == Mode.Sync ? "if (buf.ShouldStop) return;" : "if (failFast) return buf.ToResult();");
         }
         Line("}");
     }

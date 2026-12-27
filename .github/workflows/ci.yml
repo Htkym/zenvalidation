@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  ZendiatorVersion: 2.0.0
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+      - name: Check documentation links and benchmark tables
+        run: python3 scripts/check-docs.py
+      - name: Build release binaries
+        run: dotnet build ZenValidation.slnx -c Release
+      - name: Check formatting
+        run: dotnet format ZenValidation.slnx --verify-no-changes --no-restore
+      - name: Run tests
+        run: dotnet test --solution ZenValidation.slnx -c Release --no-build
+      - name: Check session interleavings
+        run: |
+          curl -fsSL https://github.com/leostera/spock/releases/download/v0.20.0/spock-x86_64-unknown-linux-musl.tar.gz -o "$RUNNER_TEMP/spock.tar.gz"
+          echo "1a340d6e62b2861c67018a0dba00c7e1afe1aaca6a65d5e81927e3b14e1d0151  $RUNNER_TEMP/spock.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/spock.tar.gz" spock
+          "$RUNNER_TEMP/spock" check --exact tests/ZenValidation.Tests/Models/ValidationSession.spock
+      - name: Verify parity and allocations
+        run: |
+          for framework in net10.0 net11.0; do
+            benchmarks=benchmarks/ZenValidation.Benchmarks/bin/Release/$framework/ZenValidation.Benchmarks.dll
+            dotnet "$benchmarks" --validate-only
+            dotnet "$benchmarks" --allocations
+          done
+      - name: Pack runtime libraries and analyzers
+        run: |
+          dotnet pack ZenValidation.slnx -c Release --no-build -o artifacts/release
+          python3 scripts/verify-packages.py artifacts/release
+      - name: Run documentation examples, web tests and Native AOT from the packages
+        run: pwsh -NoProfile -File scripts/Test-Packages.ps1 -RuntimeIdentifier linux-x64
+      - name: Preserve verified main packages and symbols
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nuget-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/release/
+          if-no-files-found: error

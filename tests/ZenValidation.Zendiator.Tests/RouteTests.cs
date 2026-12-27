@@ -10,6 +10,8 @@ namespace ZenValidation.Zendiator.Tests;
 
 public sealed class RouteTests : IDisposable
 {
+    private delegate int[] DirectSend(in Lookup request, CancellationToken token);
+
     private readonly Calls _calls = new();
     private readonly ServiceProvider _provider;
     private readonly IServiceScope _scope;
@@ -119,16 +121,66 @@ public sealed class RouteTests : IDisposable
         var result = await sender.SendAllAsync(new ParallelLookup(2), Token);
         Assert.Equal([2, 3], result);
         Assert.Equal((2, 4), (_calls.Checks, _calls.Handles));
+        var concrete = (Generated.BatchRoutes.Mediator)sender;
+        Assert.Throws<ValidationException>(() => concrete.SendAll(new Lookup(0), Token));
+        Assert.Equal([2, 3], concrete.SendAll(new Lookup(2), Token));
+        _calls.Suspend = true;
+        await Assert.ThrowsAsync<ValidationException>(async () => await concrete.SendAllAsync(new ParallelLookup(0), Token));
+        var named = await concrete.SendAllAsync(new ParallelLookup(2), Token);
+        Assert.Equal([2, 3], named);
+        Assert.Equal((6, 8), (_calls.Checks, _calls.Handles));
+    }
+
+    [Fact]
+    public async Task Concrete_multi_calls_share_validation_across_handlers_and_keep_nested_calls_separate()
+    {
+        var concrete = Assert.IsType<global::Zendiator.Mediator>(_mediator);
+        var request = new Lookup(3);
+        var token = Token;
+        Assert.Throws<ValidationException>(() => concrete.SendAll(new Lookup(0), token));
+        _calls.OnHandle = () =>
+        {
+            _calls.OnHandle = null;
+            Assert.Equal([3, 4], concrete.SendAll(request));
+        };
+        var destination = new int[2];
+        Assert.Equal(2, concrete.SendAll(in request, destination, token));
+        Assert.Equal([3, 4], destination);
+        Assert.Equal((3, 4), (_calls.Checks, _calls.Handles));
+
+        _calls.Suspend = true;
+        await Assert.ThrowsAsync<ValidationException>(async () => await concrete.SendAllAsync(new ParallelLookup(0), token));
+        var result = await concrete.SendAllAsync(token: token, request: new ParallelLookup(5));
+        Assert.Equal([5, 6], result);
+        Assert.Equal((5, 6), (_calls.Checks, _calls.Handles));
+
+        global::Zendiator.Mediator? optional = concrete;
+        Assert.Equal([3, 4], Assert.IsType<int[]>(optional?.SendAll(request, token)));
+        optional = null;
+        Assert.Null(optional?.SendAll(request, token));
+        Assert.Equal((6, 8), (_calls.Checks, _calls.Handles));
+    }
+
+    [Fact]
+    public async Task Direct_calls_on_unrelated_mediators_are_untouched()
+    {
+        var unrelated = new Other.Mediator();
+        Assert.Equal(-3, unrelated.SendAll(new Lookup(3), Token));
+        Assert.Equal(-4, await unrelated.SendAllAsync(new ParallelLookup(4), Token));
+
+        var concrete = (global::Zendiator.Mediator)_mediator;
+        Assert.Equal([-5], concrete.SendAll(new OtherLookup(5), Token));
+        Assert.Equal(0, _calls.Checks);
     }
 
     [Fact]
     public void A_reentrant_check_cannot_reuse_a_pending_or_failed_validation()
     {
-        var concrete = Assert.IsType<global::Zendiator.Mediator>(_mediator);
+        DirectSend unscoped = Assert.IsType<global::Zendiator.Mediator>(_mediator).SendAll;
         _calls.OnCheck = () =>
         {
             _calls.OnCheck = null;
-            Assert.Throws<ValidationException>(() => concrete.SendAll(new Lookup(0), Token));
+            Assert.Throws<ValidationException>(() => unscoped(new Lookup(0), Token));
         };
         Assert.Throws<ValidationException>(() => _mediator.SendAll(new Lookup(0), Token));
         Assert.Equal((2, 0), (_calls.Checks, _calls.Handles));

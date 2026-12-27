@@ -3,7 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
-    <Description>Minimal API validation filters and OpenAPI schema transformers for ZenValidation.</Description>
+    <Description>ASP.NET Core Minimal API request validation with endpoint filters, HTTP 400 validation problems and OpenAPI constraints from generated schemas.</Description>
+    <PackageTags>aspnetcore;minimal-api;openapi;endpoint-filter</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

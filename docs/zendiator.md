@@ -1,4 +1,6 @@
-# Validate Zendiator routes
+# Validate Zendiator CQRS requests and notifications in C#
+
+The public-dependency build targets Zendiator 2.0.0. The [2.1 development build](#build-against-a-local-zendiator-snapshot) adds modules, cascaded dispatch and dynamic topics.
 
 Install `ZenValidation.Zendiator` in the project that registers the mediator. For console applications, also reference `Microsoft.Extensions.DependencyInjection`. ZenValidation.Zendiator includes the route analyzer. The `ZenValidation` and `Zendiator` dependencies supply both generators.
 
@@ -57,9 +59,11 @@ For a C# 15 response union on .NET 11, declare `public union Receipt(Accepted, V
 
 Place a throwing attribute on the message for `SendAll`, `SendAllAsync`, `Publish`, `PublishAsync` and `StreamAsync`. A handler attribute applies only to that handler. An invalid stream request fails before the producer starts. Validate a cascaded message on its own route.
 
-Resolve `IZendiator` through dependency injection. For multi-handler requests, the package generates an explicit interface method that scopes validation to one dispatch. Nested and concurrent dispatches each have their own scope. Direct calls to the generated concrete `Mediator.SendAll` or `Mediator.SendAllAsync` bypass the interface method and repeat validation on each branch.
+Resolve `IZendiator` through dependency injection. For multi-handler requests, the package generates an explicit interface method that scopes validation to one dispatch. Nested and concurrent dispatches each have their own scope.
 
 Use immutable messages. Each handler receives the message that passed the common check.
+
+The generator also forwards direct calls to `Mediator.SendAll` and `Mediator.SendAllAsync` through that interface. This applies in the project that registers the mediator, when the argument has the exact request type. It covers named compositions and the span overload. Use `IZendiator` for delegates, dynamic dispatch, calls from other assemblies, and arguments that require type inference or conversion. Those concrete calls can repeat validation on each branch.
 
 ## Use marker interfaces in Zendiator 2.1
 

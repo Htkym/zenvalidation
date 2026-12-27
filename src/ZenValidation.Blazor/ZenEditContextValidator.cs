@@ -199,6 +199,13 @@ public sealed class ZenEditContextValidator<TModel> : ComponentBase, IDisposable
 
     private void ReplaceMessages(PropertyMask mask)
     {
+        if (mask == PropertyMask.All)
+        {
+            ClearMessages();
+            foreach (var error in _session!.GetErrors())
+                AddMessage(error);
+            return;
+        }
         Replace(mask.Low, 0);
         Replace(mask.High, 64);
 
