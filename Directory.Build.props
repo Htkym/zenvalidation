@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <Authors>tkym</Authors>
     <RepositoryUrl>https://github.com/Htkym/zenvalidation</RepositoryUrl>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);ZenValidation.Generated</InterceptorsNamespaces>

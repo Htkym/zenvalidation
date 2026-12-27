@@ -1,7 +1,7 @@
 # ZenValidation.AspNetCore
 
 Validate ASP.NET Core Minimal API requests and expose constraints in OpenAPI on .NET 10 and .NET 11.
-The package includes ZenValidation through its dependencies. Reference the matching version of `Microsoft.AspNetCore.OpenApi` in your host.
+The package brings in ZenValidation and the matching `Microsoft.AspNetCore.OpenApi` dependency for your target framework.
 
 ## Validate a POST request
 

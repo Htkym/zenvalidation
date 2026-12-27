@@ -12,8 +12,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../src/ZenValidation.AspNetCore/ZenValidation.AspNetCore.csproj" />
     <ProjectReference Include="../../src/ZenValidation.Blazor/ZenValidation.Blazor.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" />
-    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
     <PackageReference Include="bunit" Version="2.11.3" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
   </ItemGroup>

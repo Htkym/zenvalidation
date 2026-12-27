@@ -1,7 +1,7 @@
 # ZenValidation for .NET 10 and .NET 11
 
 ZenValidation is a source-generated C# validation library with a fluent API for DTOs, nested objects and collections.
-This package includes the Roslyn generator and references ZenValidation.Abstractions. Use C# 14 or later.
+NuGet selects the matching `net10.0` or `net11.0` assembly. This package includes the Roslyn generator and references ZenValidation.Abstractions. Use C# 14 or later.
 
 ## Validate an order
 

@@ -1,7 +1,7 @@
 # ZenValidation.Abstractions
 
-Use these dependency-free .NET 10 contracts in shared libraries that receive C# validators or return validation results.
-They run on .NET 10 and .NET 11. Install [ZenValidation](https://github.com/Htkym/zenvalidation/blob/main/src/ZenValidation/README.md) in the project that generates validators.
+Use these dependency-free contracts in shared libraries that receive C# validators or return validation results.
+The package includes separate assemblies for .NET 10 and .NET 11. Install [ZenValidation](https://github.com/Htkym/zenvalidation/blob/main/src/ZenValidation/README.md) in the project that generates validators.
 
 ## Consume a validator
 

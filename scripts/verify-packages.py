@@ -32,7 +32,6 @@ files = [feed / f"{name}.{version}.{ext}" for name in packages for ext in ("nupk
 unexpected = set(feed.glob("*nupkg")) ^ set(files)
 require(not unexpected, f"Missing or unexpected release artifacts: {unexpected}")
 for name, assets in packages.items():
-    frameworks = ["net10.0", "net11.0"] if name == "ZenValidation.Zendiator" else ["net10.0"]
     with ZipFile(feed / f"{name}.{version}.nupkg") as package, ZipFile(feed / f"{name}.{version}.snupkg") as symbols:
         metadata = ElementTree.fromstring(package.read(f"{name}.nuspec")).find("{*}metadata")
         for key, expected in (("id", name), ("version", version), ("license", "MIT"), ("readme", "README.md")):
@@ -42,7 +41,7 @@ for name, assets in packages.items():
         require(package.read("README.md") == (root / "src" / name / "README.md").read_bytes(), f"{name} README differs")
         require(set(assets) <= set(package.namelist()), f"{name} is missing generator or build assets")
 
-        for framework in frameworks:
+        for framework, di, web in (("net10.0", "10.0.0", "10.0.16"), ("net11.0", "11.0.0", "11.0.0")):
             base = f"lib/{framework}/{name}"
             require(base + ".dll" in package.namelist(), f"{name} is missing {framework}")
             pdb = symbols.read(base + ".pdb")
@@ -50,17 +49,15 @@ for name, assets in packages.items():
             group = metadata.find(f"{{*}}dependencies/{{*}}group[@targetFramework='{framework}']")
             require(group is not None, f"{base} lacks its dependency group")
             deps = {d.get("id"): d.get("version") for d in group}
-            require(not any("-local" in v for v in deps.values()), f"{base} depends on a local build")
-            if name == "ZenValidation.Abstractions":
-                require(not deps, "Abstractions must be dependency-free")
-            elif name == "ZenValidation":
-                require(deps == {"ZenValidation.Abstractions": version,
-                                 "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.0"},
-                        f"Unexpected core dependencies: {deps}")
-            else:
-                require(deps.get("ZenValidation") == version, f"{base} uses a different core version")
-            if name == "ZenValidation.Zendiator":
-                require(deps.get("Zendiator") == "2.0.0", "Release packages require public Zendiator 2.0.0")
+            expected = {
+                "ZenValidation.Abstractions": {},
+                "ZenValidation": {"ZenValidation.Abstractions": version,
+                                  "Microsoft.Extensions.DependencyInjection.Abstractions": di},
+                "ZenValidation.AspNetCore": {"ZenValidation": version, "Microsoft.AspNetCore.OpenApi": web},
+                "ZenValidation.Blazor": {"ZenValidation": version, "Microsoft.AspNetCore.Components.Forms": web},
+                "ZenValidation.Zendiator": {"ZenValidation": version, "Zendiator": "2.0.0"},
+            }
+            require(deps == expected[name], f"Unexpected dependencies for {base}: {deps}")
 
 manifest = "".join(f"{sha256(file.read_bytes()).hexdigest()}  {file.name}\n" for file in files)
 (feed / "SHA256SUMS").write_text(manifest, encoding="utf-8", newline="\n")

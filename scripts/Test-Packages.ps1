@@ -42,7 +42,10 @@ function Test-Example([string]$Package, [string]$Document, [string]$Expected) {
     $code = [regex]::Match((Get-Content "$root/$Document" -Raw), '(?s)```csharp\r?\n(.*?)```').Groups[1].Value
     $code | Set-Content "$app/Program.cs"
     $di = if ($Package -eq "ZenValidation.Zendiator") {
-        '<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />'
+        @'
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
+'@
     }
     @"
 <Project Sdk="Microsoft.NET.Sdk">
@@ -52,7 +55,7 @@ function Test-Example([string]$Package, [string]$Document, [string]$Expected) {
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="$Package" Version="$version" />
-    $di
+$di
   </ItemGroup>
 </Project>
 "@ | Set-Content "$app/Example.csproj"

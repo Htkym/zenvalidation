@@ -1,7 +1,7 @@
 # Get started with ZenValidation in a C# console app
 
-Create a .NET 10 console app and validate an order with a nested collection. The same validator works on .NET 11.
-If a configured feed already has ZenValidation 0.1.0, use the [install commands](../README.md#install) and skip to [the example](#validate-an-order).
+Use the [install commands](../README.md#install) to create a .NET 10 or .NET 11 console app, then go to [the example](#validate-an-order).
+ZenValidation 0.1.1 ships separate assemblies for both target frameworks.
 
 ## Build a local NuGet feed
 
@@ -13,7 +13,7 @@ dotnet pack src/ZenValidation.Abstractions -c Release -o artifacts/packages
 dotnet pack src/ZenValidation -c Release -o artifacts/packages
 $feed = (Resolve-Path artifacts/packages).Path
 dotnet new console -n Orders -f net10.0 -o .local/Orders --no-restore
-dotnet add .local/Orders package ZenValidation --version 0.1.0 --no-restore
+dotnet add .local/Orders package ZenValidation --version 0.1.1 --no-restore
 dotnet restore .local/Orders "-p:RestoreAdditionalProjectSources=$feed"
 ```
 
@@ -67,7 +67,7 @@ Never persist an ID across processes or use it as a stable wire code. Use `Error
 
 ## Register validators
 
-For this example, run `dotnet add .local/Orders package Microsoft.Extensions.DependencyInjection --version 10.0.0` from the checkout root.
+For this example, run `dotnet add .local/Orders package Microsoft.Extensions.DependencyInjection --version 10.0.0` from the checkout root. Use version `11.0.0` for a .NET 11 project.
 Put the following statements before the type declarations and add `using Microsoft.Extensions.DependencyInjection;`.
 
 ```csharp
@@ -92,5 +92,5 @@ Use one default validator per model and mode. An existing DI registration wins.
 Install a native linker and the .NET Native AOT prerequisites for the target platform.
 Use `pwsh -NoProfile -File scripts/Test-NativeAot.ps1` on Windows x64.
 On Linux x64 pass `-RuntimeIdentifier linux-x64`.
-The script publishes two executables and verifies checksums and per-thread allocations.
+The script publishes the standalone and Zendiator examples for both `net10.0` and `net11.0`, then verifies checksums and per-thread allocations.
 The integration executable includes dynamic topics when you [prepare the 2.1 feed](zendiator.md) first.
