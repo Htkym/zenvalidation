@@ -6,6 +6,9 @@
     <Description>Validation middleware and route diagnostics for Zendiator.</Description>
   </PropertyGroup>
   <Import Project="../../build/Zendiator.props" />
+  <PropertyGroup Condition="'$(ZendiatorVersion)' == '2.1.0-local.97e7341'">
+    <PackageVersion>$(Version)-local.97e7341</PackageVersion>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ZenValidation/ZenValidation.csproj" />
     <ProjectReference Include="../ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
@@ -14,7 +17,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(ZendiatorVersion)' != '2.0.0'">
     <Compile Include="PubSub/**/*.cs" />
-    <None Include="buildTransitive/ZenValidationModule.cs" Pack="true" PackagePath="buildTransitive" />
-    <None Update="buildTransitive/ZenValidation.Zendiator.props" Pack="true" PackagePath="buildTransitive" />
+    <None Remove="buildTransitive/ZenValidation.Zendiator.props" />
+    <None Include="buildTransitive/ZenValidationModule.cs;buildTransitive/ZenValidation.Zendiator.props" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
