@@ -5,7 +5,7 @@ namespace ZenValidation.SourceGenerator;
 
 internal sealed partial class ValidatorEmitter
 {
-    private enum Mode { Boolean, Sync, Preflight, Async, Full, Bits, FilteredBits, Tokens, First }
+    private enum Mode { Boolean, Sync, Preflight, Async, Full, Buffered, Bits, FilteredBits, Tokens, First }
 
     private static bool Include(Step step, Mode mode)
     {
@@ -61,6 +61,8 @@ internal sealed partial class ValidatorEmitter
         var item = "item" + i;
         if (loop.Kind == "Immutable") Line($"if (!{v}.IsDefaultOrEmpty) {{");
         else Line($"if ({v} is not null) {{");
+        if (mode == Mode.Bits)
+            Line($"if ({v}.Length > {(64 - _prefix) / _stride}) return __Wide({Arguments}, {v}, failures{(d.Key == null ? ", ruleSet" : "")});");
         if (loop.Kind == "Enumerable")
         {
             Line($"int {i} = -1; foreach (var {item} in {v}) {{ ++{i};");
@@ -113,6 +115,8 @@ internal sealed partial class ValidatorEmitter
         }
         Line($"if ({condition}) {{");
         if (mode == Mode.Boolean) Line("return false;");
+        else if (mode == Mode.Bits && g.Indices.Length != 0)
+            Line($"failures |= 1UL << ({rule.Id} + {g.Indices[0]} * {_stride});");
         else if (mode is Mode.Bits or Mode.FilteredBits) Line($"failures |= 1UL << {rule.Id};");
         else if (mode == Mode.Full)
         {
@@ -135,7 +139,7 @@ internal sealed partial class ValidatorEmitter
                     Line($"if (buf.TokensOnly) buf.Add(__base + {rule.Id}{Indices(g)}); else");
                 Line($"buf.AddDynamic(__base + {rule.Id}, {rule.Dynamic ?? "null"}{Indices(g)}{deep});");
             }
-            Line(mode == Mode.Sync ? "if (buf.ShouldStop) return;" : "if (failFast) return buf.ToResult();");
+            if (mode != Mode.Buffered) Line(mode == Mode.Sync ? "if (buf.ShouldStop) return;" : "if (failFast) return buf.ToResult();");
         }
         Line("}");
     }

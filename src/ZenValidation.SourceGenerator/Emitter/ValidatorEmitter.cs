@@ -160,6 +160,18 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         }
     }
 
+    private int _stride;
+    private int _prefix;
+
+    private void WideArray(Group group, Loop loop, string ruleArg)
+    {
+        Line($"private {Modifier}ValidationResult __Wide({Parameters}, {loop.Type} {group.Value}, ulong failures{ruleArg}) {{");
+        Line("var buf = new ValidationBuffer(stackalloc ValidationToken[16]); try {");
+        Line("while (failures != 0) { buf.Add(__base + global::System.Numerics.BitOperations.TrailingZeroCount(failures)); failures &= failures - 1; }");
+        WriteLoop(group, loop, Mode.Buffered);
+        Line("return buf.ToResult(); } finally { buf.Dispose(); } }");
+    }
+
     private void SyncMethods()
     {
         var ruleSet = d.Key == null ? ", string? ruleSet = null" : "";
@@ -173,7 +185,17 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         if (simple)
         {
             Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) {{");
-            if (flat)
+            if (!flat && d.Rules.Count <= 64 && d.Groups.Last().Steps.Last().Loop is { Kind: "Length" } tail &&
+                AllGroups(d.Groups).Sum(g => g.Steps.Count(s => s.Loop != null)) == 1)
+            {
+                _stride = d.Rules.Count(r => r.Group.Indices.Length == 1);
+                _prefix = d.Rules.Count - _stride;
+                Line("ulong failures = 0;");
+                WriteGroups(d.Groups, Mode.Bits);
+                Line($"return ValidationResult.FromIndexedFailures(__base, failures, {_prefix}, {_stride}); }}");
+                WideArray(d.Groups.Last(), tail, ruleArg);
+            }
+            else if (flat)
             {
                 Line("ulong failures = 0;");
                 WriteGroups(d.Groups, Mode.Bits);

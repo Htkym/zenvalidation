@@ -204,7 +204,7 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                     if (Arg(call) is not LambdaExpressionSyntax configure) throw new Unsupported(2, call);
                     var index = "i" + _next++;
                     var kind = CollectionKind(property);
-                    var loop = new Loop(index, kind, element.IsReferenceType && Name(call) == "ForEach");
+                    var loop = new Loop(index, kind, element.IsReferenceType && Name(call) == "ForEach", TypeName(property));
                     var nested = new Context(loop.Groups, Name(call) == "ForEach" ? "item" + index : context.Instance,
                         group.Path + "[{" + context.Indices.Length + "}]", group.Root, [.. context.Indices, index], [], context.RuleSet,
                         Name(call) == "ForEachValue" ? element : null);
@@ -251,4 +251,3 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
             "System.Collections.Generic.List<T>" or "System.Collections.Generic.IList<T>" ? "Count" : "Enumerable";
     }
 }
-
