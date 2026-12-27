@@ -32,7 +32,8 @@ public readonly record struct PropertyConstraint(
     bool ExclusiveMinimum = false,
     bool ExclusiveMaximum = false,
     string? Pattern = null,
-    string? Format = null);
+    string? Format = null,
+    string? JsonPropertyName = null);
 
 public sealed class ValidationSchema<T>(
     ValidationRuleDescriptor[] rules,
