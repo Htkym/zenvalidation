@@ -12,6 +12,8 @@ namespace ZenValidation.SourceGenerator;
 internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol owner, INamedTypeSymbol parent,
     CancellationToken cancellation)
 {
+    private static readonly SymbolDisplayFormat CollectionTypeFormat = SymbolDisplayFormat.FullyQualifiedFormat
+        .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
     private readonly List<Issue> _issues = [];
     private readonly ValidatorDefinition _definition = new(owner.ToDisplayString(), TypeName(parent.TypeArguments.Last()),
         parent.Arity == 2 ? TypeName(parent.TypeArguments[0]) : null);
@@ -55,7 +57,7 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         }
         var d = parser._definition;
         var valid = !parser._issues.Any(i => i.Code is not (7 or 9 or 10 or 12));
-        return new(d.Name, valid ? ValidatorSnapshot.Create(d) : null, new(parser._issues));
+        return new(d.Name, valid ? ValidatorSnapshot.Create(d, parent.TypeArguments.Last().IsReferenceType) : null, new(parser._issues));
     }
 
     private void Read(MethodDeclarationSyntax method, ClassDeclarationSyntax cls)
@@ -223,7 +225,8 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                         throw new Unsupported(2, call);
                     var index = "i" + _next++;
                     var kind = CollectionKind(property);
-                    var loop = new Loop(index, kind, element.IsReferenceType && Name(call) == "ForEach", TypeName(property));
+                    var loop = new Loop(index, kind, element.IsReferenceType && Name(call) == "ForEach",
+                        property.ToDisplayString(CollectionTypeFormat), TypeName(element));
                     var nested = new Context(loop.Groups, Name(call) == "ForEach" ? "item" + index : context.Instance,
                         group.Path + "[{" + context.Indices.Length + "}]", group.Root, [.. context.Indices, index], [], context.RuleSet,
                         Name(call) == "ForEachValue" ? element : null);

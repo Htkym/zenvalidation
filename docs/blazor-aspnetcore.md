@@ -72,11 +72,11 @@ Independent fields can complete in either order.
 The component also handles `EditContext.OnValidationRequested`.
 A direct form validation request returns a failure while asynchronous rules are pending, so it cannot submit unchecked data.
 Use the component's awaitable method for asynchronous rules on both .NET 10 and .NET 11.
-The method includes messages from other synchronous `EditContext` validators.
+The method includes messages from other synchronous `EditContext` validators. On .NET 11 it also awaits validators registered through `ValidationRequestedEventArgs.AddAsyncValidator` before returning.
 
 ## Reject invalid Minimal API requests
 
-Use an ASP.NET Core host with `Microsoft.AspNetCore.OpenApi` matching the runtime. Register the schema transformer for the model and validator declared above.
+Add `ZenValidation.AspNetCore` to your host. It brings in the matching `Microsoft.AspNetCore.OpenApi` dependency for .NET 10 or .NET 11. Register the schema transformer for the model and validator declared above.
 Put the top-level statements before the type declarations in `Program.cs`.
 
 ```csharp

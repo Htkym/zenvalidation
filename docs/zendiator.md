@@ -110,6 +110,6 @@ pwsh -NoProfile -File scripts/Prepare-Zendiator.ps1 -Repository ../zendiator
 dotnet test --project tests/ZenValidation.Zendiator.Tests/ZenValidation.Zendiator.Tests.csproj -c Release
 ```
 
-The script packs a Git archive under `artifacts/zendiator`. Its `2.1.0-local.97e7341` packages select the local build automatically. The integration package then uses version `0.1.0-local.97e7341`. Add `-p:ZendiatorVersion=2.0.0` to the build, test or pack command to use the public release.
+The script packs a Git archive under `artifacts/zendiator`. Its `2.1.0-local.97e7341` packages select the local build automatically. The integration package then uses version `0.1.1-local.97e7341`. Add `-p:ZendiatorVersion=2.0.0` to the build, test or pack command to use the public release.
 
 See the [native sample](../samples/ZenValidation.Zendiator.AotSmoke/Program.cs) and the [diagnostic reference](diagnostics.md).

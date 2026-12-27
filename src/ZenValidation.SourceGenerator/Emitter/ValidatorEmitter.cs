@@ -8,6 +8,7 @@ namespace ZenValidation.SourceGenerator;
 
 internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
 {
+    private const string Inline = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
     private readonly StringBuilder _code = new();
     private void Line(string line) => _code.AppendLine(line);
     private string Modifier => d.Static ? "static " : "";
@@ -190,23 +191,41 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         var ruleSet = d.Key == null ? ", string? ruleSet = null" : "";
         var rs = d.Key == null ? ", ruleSet" : "";
         var ruleArg = d.Key == null ? ", string? ruleSet" : "";
-        Line($"public {Modifier}bool IsValid({Parameters}{ruleSet}) {{");
+        bool simple = d.ChildCount == 0 && d.Rules.All(r => r.Dynamic == null && r.Arity <= 2);
+        bool compact = simple && d.Rules.Count <= 64;
+        bool flat = compact && d.Rules.All(r => r.Arity == 0);
+        var tail = compact && !flat && AllGroups(d.Groups).Sum(g => g.Steps.Count(s => s.Loop != null)) == 1
+            ? d.Groups.Last().Steps.Last().Loop : null;
+        var indexed = tail is { Kind: "Length" };
+
+        void BeginCheck(string result, string name)
+        {
+            var signature = $"public {Modifier}{result} {name}({Parameters}{ruleSet})";
+            if (d.ReferenceModel && d.Key == null && (flat || indexed))
+            {
+                Line(Inline);
+                Line($"{signature} => __{name}(instance, ruleSet);");
+                Line(Inline);
+                Line($"private {Modifier}{result} __{name}({d.Model} instance, string? ruleSet) {{");
+            }
+            else
+                Line($"{signature} {{");
+        }
+
+        BeginCheck("bool", "IsValid");
         WriteGroups(d.Groups, Mode.Boolean);
         Line("return true; }");
-        bool simple = d.ChildCount == 0 && d.Rules.All(r => r.Dynamic == null && r.Arity <= 2);
-        bool flat = simple && d.Rules.Count <= 64 && d.Rules.All(r => r.Arity == 0);
         if (simple)
         {
-            Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) {{");
-            if (!flat && d.Rules.Count <= 64 && d.Groups.Last().Steps.Last().Loop is { Kind: "Length" } tail &&
-                AllGroups(d.Groups).Sum(g => g.Steps.Count(s => s.Loop != null)) == 1)
+            BeginCheck("ValidationResult", "Validate");
+            if (indexed)
             {
                 _stride = d.Rules.Count(r => r.Arity == 1);
                 _prefix = d.Rules.Count - _stride;
                 Line("ulong failures = 0, higher = 0;");
                 WriteGroups(d.Groups, Mode.Bits);
                 Line($"return ValidationResult.FromIndexedFailures(__base, failures, higher, {_prefix}, {_stride}); }}");
-                WideArray(d.Groups.Last(), tail, ruleArg);
+                WideArray(d.Groups.Last(), tail!, ruleArg);
             }
             else if (flat)
             {

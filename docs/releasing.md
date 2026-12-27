@@ -25,7 +25,7 @@ The release build uses the public Zendiator dependency. Keep packages from the [
 The verifier checks the five runtime packages and their portable PDB symbol packages against the version and Git commit.
 It checks package-specific READMEs, generator and MSBuild assets, dependencies and Source Link. It writes `SHA256SUMS` in dependency order.
 The consumer checks use a local NuGet source for `ZenValidation*`, a separate cache and no project references.
-They run the documentation examples and web tests on .NET 10 and 11 and publish two Native AOT executables.
+They run the documentation examples, web tests and both Native AOT samples on .NET 10 and 11. Each runtime package must include a DLL, a symbol file with Source Link and a dependency group for each target.
 
 ## Configure NuGet Trusted Publishing
 
@@ -39,7 +39,7 @@ They run the documentation examples and web tests on .NET 10 and 11 and publish 
 1. Set `Version` in [Directory.Build.props](../Directory.Build.props) and review the package READMEs and public dependencies.
 2. Merge the approved release changes. Wait for the `push` run of `ci.yml` on that exact `main` commit.
 3. Confirm the run has a `nuget-<commit>-<attempt>` artifact containing five `.nupkg` files, five `.snupkg` files and `SHA256SUMS`. If it expired, rerun the original `main` CI run before tagging.
-4. Create and push a new tag named `v` followed by the version on that commit. For version `0.1.0` the tag is `v0.1.0`.
+4. Create and push a new tag named `v` followed by the version on that commit. For version `0.1.1` the tag is `v0.1.1`.
 5. Check the publish run and verify each version on nuget.org. Restore from the public feed with a fresh package cache to test discovery.
 
 The tag must still resolve to the current `main` commit. The latest push CI for that commit must have succeeded.

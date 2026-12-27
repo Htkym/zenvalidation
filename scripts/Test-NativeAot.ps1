@@ -21,8 +21,10 @@ if ($IsWindows) {
 }
 
 foreach ($sample in "ZenValidation.AotSmoke", "ZenValidation.Zendiator.AotSmoke") {
-    $destination = Join-Path $root "artifacts/aot-smoke/$RuntimeIdentifier/$sample"
-    dotnet publish "$SamplesPath/$sample/$sample.csproj" @flags -o $destination
     $name = if ($IsWindows) { "$sample.exe" } else { $sample }
-    & (Join-Path $destination $name) --verify
+    foreach ($tfm in "net10.0", "net11.0") {
+        $destination = Join-Path $root "artifacts/aot-smoke/$RuntimeIdentifier/$tfm/$sample"
+        dotnet publish "$SamplesPath/$sample/$sample.csproj" @flags -f $tfm -o $destination
+        & (Join-Path $destination $name) --verify
+    }
 }

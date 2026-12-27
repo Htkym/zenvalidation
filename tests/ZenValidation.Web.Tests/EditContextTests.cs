@@ -157,6 +157,33 @@ public sealed class EditContextTests
         Assert.Empty(context.GetValidationMessages());
     }
 
+#if NET11_0_OR_GREATER
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SubmitAwaitsAsyncFormValidatorsAndRejectsAnInterveningEdit(bool asyncRules)
+    {
+        await using var ui = new BunitContext();
+        if (asyncRules)
+            ui.Services.AddSingleton<IAsyncValidator<Booking>>(new ObservingValidator());
+        else
+            ui.Services.AddSingleton<IValidator<Booking>>(BookingRules.Instance);
+
+        var context = new EditContext(new Booking { Email = "a@b.com" });
+        var component = ui.Render<ZenEditContextValidator<Booking>>(p => p.AddCascadingValue(context));
+        var pending = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        context.OnValidationRequested += (_, args) => args.AddAsyncValidator(_ => pending.Task);
+        Task<bool> submit = null!;
+        await component.InvokeAsync(() => { submit = component.Instance.ValidateAsync(); });
+        Assert.False(submit.IsCompleted);
+        await component.InvokeAsync(() => context.NotifyFieldChanged(context.Field(nameof(Booking.Email))));
+        pending.SetResult();
+        Assert.False(await submit);
+        Assert.Empty(context.GetValidationMessages());
+        Assert.True(await component.InvokeAsync(component.Instance.ValidateAsync));
+    }
+#endif
+
     [Fact]
     public async Task OldSubmitCannotWriteAfterRebindingTheSameModelOrDisposal()
     {

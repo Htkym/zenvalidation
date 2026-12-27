@@ -19,6 +19,7 @@ public sealed class ZenEditContextValidator<TModel> : ComponentBase, IDisposable
     private string? _ruleSet;
     private bool _includeWarnings;
     private bool _checkingOtherValidators;
+    private int _formRevision;
 
     [CascadingParameter]
     private EditContext? CurrentEditContext
@@ -73,8 +74,22 @@ public sealed class ZenEditContextValidator<TModel> : ComponentBase, IDisposable
     public Task<bool> ValidateAsync()
     {
         var context = _context ?? throw new ObjectDisposedException(GetType().Name);
-        return _async is null ? Task.FromResult(context.Validate()) : CheckAsync(null, checkForm: true);
+        return _async is null ? ValidateFormAsync(context) : CheckAsync(null, checkForm: true);
     }
+
+#if NET11_0_OR_GREATER
+    private async Task<bool> ValidateFormAsync(EditContext context, CancellationToken cancellationToken = default)
+    {
+        var revision = ++_formRevision;
+        return await context.ValidateAsync(cancellationToken) && revision == _formRevision;
+    }
+#else
+    private Task<bool> ValidateFormAsync(EditContext context, CancellationToken cancellationToken = default)
+    {
+        var revision = ++_formRevision;
+        return Task.FromResult(context.Validate() && revision == _formRevision);
+    }
+#endif
 
     private void ValidationRequested(object? sender, ValidationRequestedEventArgs args)
     {
@@ -87,6 +102,7 @@ public sealed class ZenEditContextValidator<TModel> : ComponentBase, IDisposable
         if (sender != _context || _context is null)
             return;
 
+        _formRevision++;
         var field = args.FieldIdentifier;
         var resolved = _async?.TryGetPropertyToken(field.FieldName, out var token)
             ?? _sync!.TryGetPropertyToken(field.FieldName, out token);
@@ -166,15 +182,17 @@ public sealed class ZenEditContextValidator<TModel> : ComponentBase, IDisposable
             if (!checkForm)
                 return true;
 
+            Task<bool> validation;
             _checkingOtherValidators = true;
             try
             {
-                return context.Validate() && IsCurrent();
+                validation = ValidateFormAsync(context, request.Token);
             }
             finally
             {
                 _checkingOtherValidators = false;
             }
+            return await validation && IsCurrent();
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
@@ -256,6 +274,7 @@ public sealed class ZenEditContextValidator<TModel> : ComponentBase, IDisposable
     {
         if (_context is not { } context)
             return;
+        _formRevision++;
         context.OnFieldChanged -= FieldChanged;
         context.OnValidationRequested -= ValidationRequested;
         _context = null;

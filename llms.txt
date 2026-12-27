@@ -2,7 +2,7 @@
 
 > ZenValidation is an MIT-licensed, source-generated C# validation library for .NET 10 and .NET 11. Define fluent rules in a partial Validator<T> class. The Roslyn generator emits static methods or injectable validators and supports Native AOT.
 
-Install ZenValidation in the project that declares validators. ZenValidation.Abstractions alone supplies contracts. C# 14 is the minimum language version. The generated build plan is obj/ZenValidationPlan.md.
+Install ZenValidation 0.1.1 in the project that declares validators. All five runtime packages ship assemblies for net10.0 and net11.0. ZenValidation.Abstractions alone supplies contracts. C# 14 is the minimum language version. The generated build plan is obj/ZenValidationPlan.md.
 
 ## Get started
 
@@ -24,4 +24,5 @@ Install ZenValidation in the project that declares validators. ZenValidation.Abs
 - [Validator contracts](src/ZenValidation.Abstractions/IValidator.cs) define sync, async and keyed validators.
 - [Validation results](src/ZenValidation.Abstractions/ValidationPrimitives.cs) define tokens, descriptors, error paths and messages.
 - [Allocation tests](tests/ZenValidation.Allocation.Tests/AllocationTests.cs) cover caller buffers and completed asynchronous checks.
-- [Benchmarks](docs/benchmarks.md) compare handwritten C# and five libraries on .NET 10 and .NET 11, with raw measurements and allocation limits.
+- [Benchmarks and allocations](docs/benchmarks-0.1.1.md) compare 0.1.1 with 0.1.0 on .NET 10 and .NET 11. See the [comparison table](README.md#net-validation-benchmarks) for handwritten C# and five validation libraries.
+- [0.1.0 benchmarks](docs/benchmarks.md) include the prototype targets, input definitions and dynamic topic experiments.

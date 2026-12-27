@@ -24,9 +24,12 @@ public sealed class SessionTests
         Assert.Empty(session.GetErrors(91));
         Assert.Single(session.GetErrors(0));
         Assert.True(session.HasErrors);
+        var pending = session.ValidateFieldChangedAsync(model, new(0, "Start"), TestContext.Current.CancellationToken);
         var clear = session.ValidateAllAsync(model, TestContext.Current.CancellationToken);
-        validator.Calls[2].SetResult(default);
+        validator.Calls[3].SetResult(default);
         Assert.True((await clear).IsValid);
+        validator.Calls[2].SetResult(Errors());
+        Assert.True((await pending).IsEmpty);
         Assert.False(session.HasErrors);
     }
 

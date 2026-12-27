@@ -125,7 +125,7 @@ internal sealed partial class DslParser
     private static string Empty(ITypeSymbol type, string value)
     {
         if (type.SpecialType == SpecialType.System_String)
-            return $"string.IsNullOrWhiteSpace({value})";
+            return $"global::ZenValidation.Internal.ZenTextRules.IsBlank({value})";
         if (type.ToDisplayString() == "System.Guid")
             return $"{value} == global::System.Guid.Empty";
         if (type is IArrayTypeSymbol)

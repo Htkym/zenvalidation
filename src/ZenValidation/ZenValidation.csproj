@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
     <Description>Source-generated C# validation for .NET 10 and .NET 11. Define fluent rules for DTOs and collections, validate asynchronously or write errors to a caller-owned span. Supports Native AOT.</Description>
@@ -8,9 +8,10 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ZenValidation.Abstractions/ZenValidation.Abstractions.csproj" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
     <ProjectReference Include="../ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <None Include="../ZenValidation.SourceGenerator/bin/$(Configuration)/netstandard2.0/ZenValidation.SourceGenerator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
-    <None Update="buildTransitive/ZenValidation.props;buildTransitive/ZenValidation.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
+    <None Remove="buildTransitive/*" />
+    <None Include="buildTransitive/ZenValidation.props;buildTransitive/ZenValidation.targets" Pack="true" PackagePath="buildTransitive/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

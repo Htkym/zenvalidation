@@ -84,6 +84,23 @@ internal sealed partial class ValidatorEmitter
         var v = g.Value;
         var i = loop.Index;
         var item = "item" + i;
+        if (mode == Mode.Boolean && loop.Kind == "Length" && loop.Guard && d.Key == null &&
+            d.ReferenceModel && loop.Groups.All(g => g.Steps.All(s => s.Rule != null)))
+        {
+            var span = "remaining" + i;
+            var check = "__CheckItem" + i;
+            Line($"global::System.ReadOnlySpan<{loop.Element}?> {span} = {v};");
+            Line($"while ({span}.Length >= 4) {{");
+            Line($"if (!{check}({span}[0]) || !{check}({span}[1]) || !{check}({span}[2]) || !{check}({span}[3])) return false;");
+            Line($"{span} = {span}.Slice(4); }}");
+            Line($"foreach (var entry in {span}) if (!{check}(entry)) return false;");
+            Line(Inline);
+            Line($"bool {check}({loop.Element}? {item}) {{");
+            Line($"if ({item} is null) return true;");
+            WriteGroups(loop.Groups, mode);
+            Line("return true; }");
+            return;
+        }
         if (loop.Kind == "Immutable")
             Line($"if (!{v}.IsDefaultOrEmpty) {{");
         else
