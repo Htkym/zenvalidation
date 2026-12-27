@@ -46,6 +46,7 @@ public class GeneratorTests(ITestOutputHelper output)
     [InlineData(10, "rules.For(m => m.Code).Matches(\"[0-9]\");")]
     [InlineData(11, "rules.For(m => m.Code).NotEmpty();", "public Sample() {} public Sample(int n) {}")]
     [InlineData(12, "rules.For(m => m.Code).Must((in Model m, string v) => Verify(m));")]
+    [InlineData(12, "rules.For(m => m.Code).NotEmpty().When(Test);", "private static bool Test(in Model model) => model.Number != 0;")]
     public void DiagnosesRuleAtSource(int number, string body, string extra = "")
     {
         var compilation = Compile(body, extra, number == 1 ? "" : "partial");
@@ -69,18 +70,21 @@ public class GeneratorTests(ITestOutputHelper output)
             driverOptions: new GeneratorDriverOptions(IncrementalGeneratorOutputKind.None, trackIncrementalGeneratorSteps: true));
         driver = driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
         double[] sample = new double[101];
-        for (int i = 0; i < sample.Length; i++)
+        for (int i = -200; i < sample.Length; i++)
         {
-            var next = CSharpSyntaxTree.ParseText($"class Other{i} {{}}", cancellationToken: TestContext.Current.CancellationToken);
+            var next = CSharpSyntaxTree.ParseText($"class Other{i + 200} {{}}", cancellationToken: TestContext.Current.CancellationToken);
             compilation = compilation.ReplaceSyntaxTree(unrelated, next);
             unrelated = next;
             var start = Stopwatch.GetTimestamp();
             driver = driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
+            if (i < 0) continue;
             sample[i] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             var result = driver.GetRunResult();
             Assert.Empty(result.Diagnostics);
             Assert.Equal(IncrementalStepRunReason.Cached, result.Results.Single().TrackedSteps["ZenValidation.Emit"].Single().Outputs.Single().Reason);
         }
+        foreach (var step in driver.GetRunResult().Results.Single().TrackedSteps)
+            output.WriteLine($"{step.Key} {step.Value.Sum(s => s.ElapsedTime.TotalMilliseconds):F4} ms {step.Value[0].Outputs.FirstOrDefault().Reason}");
         Array.Sort(sample);
         output.WriteLine($"Unrelated edit ms median {sample[50]:F4}, IQR {sample[25]:F4}..{sample[75]:F4}");
         var changed = Compile("rules.For(m => m.Code).MaxLength(4);").SyntaxTrees.Single();

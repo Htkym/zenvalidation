@@ -124,6 +124,7 @@ public class ConsumerTests
         var services = scope.ServiceProvider;
         Assert.Same(BookingValidator.Instance, services.GetRequiredService<IValidator<Booking>>());
         Assert.Same(BookingValidator.Schema, services.GetRequiredService<ValidationSchema<Booking>>());
+        Assert.True(services.GetRequiredService<ValidationSchema<Ticket>>().HasAsyncRules);
         var packets = services.GetRequiredService<IAsyncValidator<Packet>>();
         var lookup = services.GetRequiredService<Lookup>();
         Assert.Null(services.GetService<IValidator<Packet>>());

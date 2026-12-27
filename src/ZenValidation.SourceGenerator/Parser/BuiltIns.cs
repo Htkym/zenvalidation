@@ -16,7 +16,9 @@ internal sealed partial class DslParser
         var nullable = property is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
         var type = nullable ? ((INamedTypeSymbol)property).TypeArguments[0] : property;
         var value = nullable ? v + ".Value" : v;
-        var guard = nullable || type.IsReferenceType ? v + " is not null && " : "";
+        var guarded = g.Stop && g.Steps.Any(s => s.Rule?.Name == "NotNull" ||
+            (s.Rule?.Name == "NotEmpty" && property.SpecialType == SpecialType.System_String));
+        var guard = !guarded && (nullable || type.IsReferenceType) ? v + " is not null && " : "";
         var id = _definition.Rules.Count;
         Rule Make(string condition, string description) => new(id, g, name, condition, $"'{g.Member}' {description}.");
         switch (name)
@@ -199,4 +201,3 @@ internal sealed partial class DslParser
         return rule;
     }
 }
-

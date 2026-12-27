@@ -167,6 +167,7 @@ public readonly struct ValidationError
     }
 
     public ValidationToken Token => _token;
+    internal int[]? DeepIndices => _token.DynamicSlot < 0 ? null : _dynamic?.DeepIndices?[_token.DynamicSlot];
     public ushort PropertyId => _token.Descriptor.PropertyId;
     public string PropertyName => _token.Descriptor.PropertyName;
     public string ErrorCode => _token.Descriptor.ErrorCode;

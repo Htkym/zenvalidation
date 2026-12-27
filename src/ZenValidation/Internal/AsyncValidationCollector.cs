@@ -21,11 +21,12 @@ public struct AsyncValidationCollector
         _indices.Add(deepIndices);
     }
 
-    public void AddChild(ValidationError error, ValidationChildPath path, int first = -1, int second = -1)
+    public void AddChild(ValidationError error, ValidationChildPath path, ReadOnlySpan<int> indices)
     {
-        var token = path.Map(error.Token, first, second);
-        if (token.DynamicSlot < 0) Append(token);
-        else AddDynamic(token.DescriptorId, error.Message, token.Index0, token.Index1);
+        var token = path.Map(error.Token, indices);
+        var deep = path.Combine(error.Token, indices, error.DeepIndices);
+        if (token.DynamicSlot < 0 && deep == null) Append(token);
+        else AddDynamic(token.DescriptorId, error.Message, token.Index0, token.Index1, deep);
     }
 
     private void Append(ValidationToken token)
@@ -46,14 +47,29 @@ public struct AsyncValidationCollector
         Count++;
     }
 
-    public readonly bool Failed(int start, int end, int i = -1, int j = -1)
+    private int _stoppedGroup;
+    private int _index0;
+    private int _index1;
+    private List<(int Group, int[] Indices)>? _otherStops;
+
+    public void Stop(int group, ReadOnlySpan<int> indices)
     {
-        for (var k = 0; k < Count; k++)
+        if (_stoppedGroup == 0 && indices.Length <= 2)
         {
-            var t = k == 0 ? _first : _rest![k - 1];
-            if (t.DescriptorId >= start && t.DescriptorId <= end && t.Index0 == i && t.Index1 == j)
-                return true;
+            _stoppedGroup = group + 1;
+            _index0 = indices.Length > 0 ? indices[0] : -1;
+            _index1 = indices.Length > 1 ? indices[1] : -1;
         }
+        else (_otherStops ??= []).Add((group, indices.ToArray()));
+    }
+
+    public readonly bool Stopped(int group, ReadOnlySpan<int> indices)
+    {
+        if (_stoppedGroup == group + 1 && indices.Length <= 2 &&
+            (indices.Length == 0 || indices[0] == _index0) && (indices.Length < 2 || indices[1] == _index1)) return true;
+        if (_otherStops != null)
+            foreach (var stop in _otherStops)
+                if (stop.Group == group && indices.SequenceEqual(stop.Indices)) return true;
         return false;
     }
 
@@ -69,4 +85,3 @@ public struct AsyncValidationCollector
         this = default;
     }
 }
-

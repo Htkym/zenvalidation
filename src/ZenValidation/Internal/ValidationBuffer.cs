@@ -25,13 +25,31 @@ public ref struct ValidationBuffer
         _truncate = truncate;
     }
 
-    public void Prefix(int offset, ValidationChildPath path, int first = -1, int second = -1)
+    public void Prefix(int offset, ValidationChildPath path, scoped ReadOnlySpan<int> indices)
     {
         for (int i = offset; i < Math.Min(_count, _span.Length); i++)
-            _span[i] = path.Map(_span[i], first, second);
+        {
+            var original = _span[i];
+            var token = path.Map(original, indices);
+            var slot = token.DynamicSlot;
+            if (!_truncate && path.Combine(original, indices, slot < 0 ? null : _deepIndices![slot]) is { } deep)
+            {
+                if (slot < 0)
+                {
+                    _dynamicMessages ??= [];
+                    _deepIndices ??= [];
+                    token = token with { DynamicSlot = _deepIndices.Count };
+                    _dynamicMessages.Add(null);
+                    _deepIndices.Add(deep);
+                }
+                else _deepIndices![slot] = deep;
+            }
+            _span[i] = token;
+        }
     }
 
     public readonly int Count => _count;
+    public readonly bool TokensOnly => _truncate;
     public readonly bool ShouldStop => _failFast && _count > 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
