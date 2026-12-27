@@ -1,4 +1,4 @@
-# Validation benchmarks
+# .NET validation benchmarks for ZenValidation
 
 Collecting every failure stayed within the time and allocation budgets for both order models on both runtimes. The 20-field form and the inline request also met their targets. The eight-subscriber case met its 34.81 ns budget in isolated processes. The run that shared one process across workloads exceeded it on both runtimes.
 
@@ -7,6 +7,8 @@ ZenValidation had the lower median in all 90 direct comparisons against five val
 The [paired .NET 10 samples](measurements/net10.tsv) and [paired .NET 11 samples](measurements/net11.tsv) include the eight times for each comparison, calls per sample, medians, interquartile ranges, extrema and median allocations.
 
 All measurements below use the code at `09a3b6d`, a local build of 0.1.0 from 2026-12-27. The host was an Intel Core Ultra 7 258V running Windows 11 x64, build 26300, with SDK 11.0.100, .NET 10.0.16 and 11.0.0. Both runtimes used workstation GC, Release builds and default JIT settings.
+
+The [README comparison](../README.md#net-validation-benchmarks) reports mean times for the same .NET 11 order samples. This report uses medians to show typical latency and the middle half of each distribution.
 
 ## Prototype targets
 

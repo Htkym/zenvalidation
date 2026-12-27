@@ -1,6 +1,8 @@
-# Compiler diagnostics
+# ZenValidation compiler diagnostics and Zendiator route warnings
 
-Fix errors before using the generated API. This repository treats warnings as errors.
+Search by diagnostic ID to find the failing rule, declaration or message route. Start with [the supported DSL](rules.md) and [Zendiator registration](zendiator.md).
+
+If generated methods are missing, check that the project references `ZenValidation` with analyzers enabled. Inspect `obj/ZenValidationPlan.md` after a successful build.
 
 | ID | Severity | What to change |
 | --- | --- | --- |

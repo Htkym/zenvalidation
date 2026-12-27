@@ -1,18 +1,25 @@
-# Validate an order
+# Get started with ZenValidation in a C# console app
 
-Use a machine with the .NET 11 SDK and both the .NET 10 and 11 runtimes.
+Create a .NET 10 console app and validate an order with a nested collection. The same validator works on .NET 11.
+If a configured feed already has ZenValidation 0.1.0, use the [install commands](../README.md#install) and skip to [the example](#validate-an-order).
+
+## Build a local NuGet feed
+
+Use the .NET 11 SDK and the .NET 10 runtime. Keep nuget.org enabled for public dependencies.
 Run these commands from the checkout root to build the two core packages. They need no mediator or web framework.
 
 ```powershell
 dotnet pack src/ZenValidation.Abstractions -c Release -o artifacts/packages
 dotnet pack src/ZenValidation -c Release -o artifacts/packages
 $feed = (Resolve-Path artifacts/packages).Path
-dotnet new console -n Orders -f net10.0 -o .local/Orders
-dotnet add .local/Orders package ZenValidation --version 0.1.0 --source $feed --no-restore
-dotnet restore .local/Orders --source $feed --source https://api.nuget.org/v3/index.json
+dotnet new console -n Orders -f net10.0 -o .local/Orders --no-restore
+dotnet add .local/Orders package ZenValidation --version 0.1.0 --no-restore
+dotnet restore .local/Orders "-p:RestoreAdditionalProjectSources=$feed"
 ```
 
-Replace `Program.cs` with this code.
+## Validate an order
+
+Replace the console project’s `Program.cs` with this code.
 
 ```csharp
 using ZenValidation;
@@ -60,7 +67,7 @@ Never persist an ID across processes or use it as a stable wire code. Use `Error
 
 ## Register validators
 
-Install `Microsoft.Extensions.DependencyInjection` in a console app to create a service provider.
+For this example, run `dotnet add .local/Orders package Microsoft.Extensions.DependencyInjection --version 10.0.0` from the checkout root.
 Put the following statements before the type declarations and add `using Microsoft.Extensions.DependencyInjection;`.
 
 ```csharp
@@ -69,10 +76,11 @@ services.AddZenValidation();
 using var provider = services.BuildServiceProvider(validateScopes: true);
 using var scope = provider.CreateScope();
 var validator = scope.ServiceProvider.GetRequiredService<IValidator<Order>>();
-validator.Validate(order).ThrowIfInvalid();
+var accepted = new Order("Ada", [new(2), new(1)]);
+validator.Validate(accepted).ThrowIfInvalid();
 ```
 
-The source generator intercepts the registration call in the assembly containing the validators.
+The source generator intercepts the registration call in the assembly containing the validators. Keep the package’s analyzer and `buildTransitive` assets enabled.
 Call it inside that assembly if you package validators in a separate project.
 A class without constructor parameters exposes static methods and a shared `Instance`.
 A validator with constructor parameters has instance methods. The generated factory resolves dependencies from the current scope.

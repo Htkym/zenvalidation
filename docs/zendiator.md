@@ -1,4 +1,6 @@
-# Validate Zendiator routes
+# Validate Zendiator CQRS requests and notifications in C#
+
+The public-dependency build targets Zendiator 2.0.0. The [2.1 development build](#build-against-a-local-zendiator-snapshot) adds modules, cascaded dispatch and dynamic topics.
 
 Install `ZenValidation.Zendiator` in the project that registers the mediator. For console applications, also reference `Microsoft.Extensions.DependencyInjection`. ZenValidation.Zendiator includes the route analyzer. The `ZenValidation` and `Zendiator` dependencies supply both generators.
 

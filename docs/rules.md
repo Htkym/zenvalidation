@@ -1,4 +1,6 @@
-# Rule reference
+# ZenValidation rule reference for C#
+
+For a complete example of DTO and collection validation, start with [the order tutorial](getting-started.md#validate-an-order).
 
 Place `[ZenValidator]` on a partial class. Override `DefineRules` with direct builder calls.
 The generator reads this method at build time. It never calls the method to construct a runtime rule tree.
