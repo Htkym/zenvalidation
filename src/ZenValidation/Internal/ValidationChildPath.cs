@@ -19,16 +19,21 @@ public sealed class ValidationChildPath(ushort propertyId, string prefix, byte a
 
     internal int[]? Combine(ValidationToken child, ReadOnlySpan<int> indices, int[]? childIndices)
     {
-        if (arity == 0) return childIndices;
+        if (arity == 0)
+            return childIndices;
         int count = arity + child.Descriptor.PathArity;
-        if (count <= 2) return null;
+        if (count <= 2)
+            return null;
         var all = new int[count];
         indices.CopyTo(all);
-        if (childIndices != null) childIndices.CopyTo(all, arity);
+        if (childIndices != null)
+            childIndices.CopyTo(all, arity);
         else
         {
-            if (arity < count) all[arity] = child.Index0;
-            if (arity + 1 < count) all[arity + 1] = child.Index1;
+            if (arity < count)
+                all[arity] = child.Index0;
+            if (arity + 1 < count)
+                all[arity + 1] = child.Index1;
         }
         return all;
     }

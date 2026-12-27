@@ -101,7 +101,10 @@ public class TopicBenchmarks : IDisposable
     private int _delivered;
 
     [Params(0, 1, 8, 32)]
-    public int Subscribers { get; set; }
+    public int Subscribers
+    {
+        get; set;
+    }
 
     public TopicBenchmarks()
     {
@@ -131,7 +134,10 @@ public class TopicBenchmarks : IDisposable
         }
         if (subscriber.SubscriberCount != Subscribers || baseline.SubscriberCount != Subscribers || PerSubscriber() != Subscribers || Once() != Subscribers)
             throw new InvalidOperationException("Unexpected delivery count.");
-        var rejected = _order with { Discount = _order.Subtotal + 1 };
+        var rejected = _order with
+        {
+            Discount = _order.Subtotal + 1
+        };
         _delivered = 0;
         if (_publisher.TryPublish(in rejected, _validator).Count != 1 || _delivered != 0)
             throw new InvalidOperationException("Rejected message was delivered.");
@@ -206,7 +212,8 @@ public class TopicBenchmarks : IDisposable
     [GlobalCleanup]
     public void Dispose()
     {
-        foreach (var item in _subscriptions) item.Dispose();
+        foreach (var item in _subscriptions)
+            item.Dispose();
         _baseline.Dispose();
         _provider.Dispose();
     }

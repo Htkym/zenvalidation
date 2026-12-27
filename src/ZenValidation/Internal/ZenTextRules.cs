@@ -20,14 +20,21 @@ public static class ZenTextRules
         {
             var chars = MemoryMarshal.Cast<char, ushort>(value);
             var text = Vector256.Create(Vector128.Create(chars), Vector128.Create(chars[^8..]));
-            var ats = Vector256.Equals(text, Vector256.Create((ushort)'@')).ExtractMostSignificantBits();
+            var atChars = Vector256.Equals(text, Vector256.Create((ushort)'@'));
+            var ats = atChars.ExtractMostSignificantBits();
             var single = (ats & 255) | ((ats >> 8) << (value.Length - 8));
-            if (!BitOperations.IsPow2(single) || single == 1) return false;
-            var dots = Vector256.Equals(text, Vector256.Create((ushort)'.')).ExtractMostSignificantBits();
+            if (!BitOperations.IsPow2(single) || single == 1)
+                return false;
+            var dotChars = Vector256.Equals(text, Vector256.Create((ushort)'.'));
+            var dots = dotChars.ExtractMostSignificantBits();
             var positions = (dots & 255) | ((dots >> 8) << (value.Length - 8));
             if ((positions & (1 | (single >> 1) | (single << 1) | (1u << (value.Length - 1)))) != 0 || positions <= single)
                 return false;
-            return !value.ContainsAny(ForbiddenEmailChars);
+            var lower = text | Vector256.Create((ushort)32);
+            var letters = Vector256.LessThan(lower - Vector256.Create((ushort)'a'), Vector256.Create((ushort)26));
+            var digits = Vector256.LessThan(text - Vector256.Create((ushort)'0'), Vector256.Create((ushort)10));
+            return Vector256.EqualsAll(letters | digits | atChars | dotChars, Vector256<ushort>.AllBitsSet)
+                || !value.ContainsAny(ForbiddenEmailChars);
         }
         int at = value.IndexOf('@');
         if (at <= 0 || at != value.LastIndexOf('@') || value.ContainsAny(ForbiddenEmailChars))

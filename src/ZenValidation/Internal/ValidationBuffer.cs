@@ -38,11 +38,15 @@ public ref struct ValidationBuffer
                 {
                     _dynamicMessages ??= [];
                     _deepIndices ??= [];
-                    token = token with { DynamicSlot = _deepIndices.Count };
+                    token = token with
+                    {
+                        DynamicSlot = _deepIndices.Count
+                    };
                     _dynamicMessages.Add(null);
                     _deepIndices.Add(deep);
                 }
-                else _deepIndices![slot] = deep;
+                else
+                    _deepIndices![slot] = deep;
             }
             _span[i] = token;
         }
@@ -63,14 +67,22 @@ public ref struct ValidationBuffer
             _count = idx + 1;
             return;
         }
-        if (_truncate) { _count++; return; }
+        if (_truncate)
+        {
+            _count++;
+            return;
+        }
         GrowAndAdd(new ValidationToken(descriptorId, index0, index1));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void AddDynamic(int descriptorId, string? customMessage, int index0 = -1, int index1 = -1, int[]? deepIndices = null)
     {
-        if (_truncate) { Add(descriptorId, index0, index1); return; }
+        if (_truncate)
+        {
+            Add(descriptorId, index0, index1);
+            return;
+        }
         _dynamicMessages ??= [];
         _deepIndices ??= [];
         int slot = _dynamicMessages.Count;
@@ -97,7 +109,8 @@ public ref struct ValidationBuffer
     {
         var next = ArrayPool<ValidationToken>.Shared.Rent(Math.Max(checked(written.Length * 2), 16));
         written.CopyTo(next);
-        if (rented != null) ArrayPool<ValidationToken>.Shared.Return(rented);
+        if (rented != null)
+            ArrayPool<ValidationToken>.Shared.Return(rented);
         return rented = next;
     }
 

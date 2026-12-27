@@ -41,7 +41,8 @@ internal static class Scenarios
         using var one = new TopicBenchmarks { Subscribers = 1 };
         using var eight = new TopicBenchmarks { Subscribers = 8 };
         using var many = new TopicBenchmarks { Subscribers = 32 };
-        foreach (var topic in new[] { none, one, eight, many }) topic.Add(measurements);
+        foreach (var topic in new[] { none, one, eight, many })
+            topic.Add(measurements);
 #endif
 
         foreach (var item in measurements)

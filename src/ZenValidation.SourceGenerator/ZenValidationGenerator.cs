@@ -20,8 +20,10 @@ public sealed class ZenValidationGenerator : IIncrementalGenerator
         var outputs = validators.Select(static (v, _) => v).WithTrackingName("ZenValidation.Emit");
         context.RegisterSourceOutput(outputs, static (ctx, model) =>
         {
-            foreach (var issue in model.Issues.Items) ctx.ReportDiagnostic(issue.Diagnostic());
-            if (model.Source.Length != 0) ctx.AddSource(model.Name + ".g.cs", model.Source);
+            foreach (var issue in model.Issues.Items)
+                ctx.ReportDiagnostic(issue.Diagnostic());
+            if (model.Source.Length != 0)
+                ctx.AddSource(model.Name + ".g.cs", model.Source);
         });
 
         var calls = context.SyntaxProvider.CreateSyntaxProvider(
@@ -45,8 +47,11 @@ public sealed class ZenValidationGenerator : IIncrementalGenerator
         var syncUses = context.SyntaxProvider.CreateSyntaxProvider(
             static (node, _) => node is CastExpressionSyntax { Type: GenericNameSyntax { Identifier.ValueText: "IValidator" } }
                 or CastExpressionSyntax { Type: QualifiedNameSyntax { Right.Identifier.ValueText: "IValidator" } }
-                or InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax
-                    { Name.Identifier.ValueText: "Validate" or "ValidateFirst" or "ValidateStatic" or "IsValid" or "ValidateTokens" or "ValidateMask" } },
+                or InvocationExpressionSyntax
+            {
+                Expression: MemberAccessExpressionSyntax
+                { Name.Identifier.ValueText: "Validate" or "ValidateFirst" or "ValidateStatic" or "IsValid" or "ValidateTokens" or "ValidateMask" }
+            },
             static (ctx, ct) =>
             {
                 var expr = ctx.Node is CastExpressionSyntax cast ? cast.Expression :
@@ -57,7 +62,8 @@ public sealed class ZenValidationGenerator : IIncrementalGenerator
             }).Where(static use => use.Name != null);
         context.RegisterSourceOutput(syncUses.Combine(all), static (ctx, pair) =>
         {
-            if (pair.Right.Any(v => v.Async && v.Name == pair.Left.Name)) ctx.ReportDiagnostic(pair.Left.Problem!.Diagnostic());
+            if (pair.Right.Any(v => v.Async && v.Name == pair.Left.Name))
+                ctx.ReportDiagnostic(pair.Left.Problem!.Diagnostic());
         });
     }
 }

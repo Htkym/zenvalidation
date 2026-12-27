@@ -230,7 +230,8 @@ public readonly struct ValidationResult
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ValidationResult FromFailures(int baseId, ulong bits)
     {
-        if (bits == 0) return default;
+        if (bits == 0)
+            return default;
         var first = new ValidationToken(baseId + BitOperations.TrailingZeroCount(bits));
         bits &= bits - 1;
         return new(in first, bits == 0 ? null : Remaining(baseId, bits));
@@ -239,10 +240,12 @@ public readonly struct ValidationResult
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ValidationResult FromIndexedFailures(int baseId, ulong bits, int prefix, int stride)
     {
-        if (bits == 0) return default;
+        if (bits == 0)
+            return default;
         var first = IndexedToken(baseId, bits, prefix, stride);
         bits &= bits - 1;
-        if (bits == 0) return new(in first);
+        if (bits == 0)
+            return new(in first);
         var tokens = new ValidationToken[BitOperations.PopCount(bits)];
         for (int i = 0; i < tokens.Length; i++)
         {
@@ -256,7 +259,8 @@ public readonly struct ValidationResult
     private static ValidationToken IndexedToken(int baseId, ulong bits, int prefix, int stride)
     {
         int bit = BitOperations.TrailingZeroCount(bits);
-        if (bit < prefix) return new(baseId + bit);
+        if (bit < prefix)
+            return new(baseId + bit);
         var position = (uint)(bit - prefix);
         return new(baseId + prefix + (int)(position % (uint)stride), (int)(position / (uint)stride));
     }

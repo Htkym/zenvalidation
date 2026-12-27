@@ -19,7 +19,8 @@ internal sealed partial class DslParser
 
     private static string Selector(ExpressionSyntax expression)
     {
-        if (expression is not LambdaExpressionSyntax lambda) throw new Unsupported(3, expression);
+        if (expression is not LambdaExpressionSyntax lambda)
+            throw new Unsupported(3, expression);
         var segments = new Stack<string>();
         var node = lambda.Body;
         while (node is MemberAccessExpressionSyntax access)
@@ -44,7 +45,8 @@ internal sealed partial class DslParser
     private string Helper(ExpressionSyntax expression, params string[] arguments)
     {
         var invoke = (semantic.GetTypeInfo(expression, cancellation).ConvertedType as INamedTypeSymbol)?.DelegateInvokeMethod;
-        if (invoke == null) throw new Unsupported(2, expression);
+        if (invoke == null)
+            throw new Unsupported(2, expression);
         var helper = "__Predicate" + _definition.Helpers.Count;
         var args = string.Join(", ", arguments);
         string[] names;
@@ -82,15 +84,18 @@ internal sealed partial class DslParser
                 Name(c) is "When" or "Unless").Select(c => Arg(c)).OfType<LambdaExpressionSyntax>()))
         {
             if (expression.Parent?.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax } call &&
-                Name(call) is "For" or "ForMessage") continue;
+                Name(call) is "For" or "ForMessage")
+                continue;
             var parameter = (expression as SimpleLambdaExpressionSyntax)?.Parameter ??
                 (expression as ParenthesizedLambdaExpressionSyntax)?.ParameterList.Parameters.FirstOrDefault();
             if (parameter == null || semantic.GetDeclaredSymbol(parameter, cancellation) is not IParameterSymbol symbol ||
-                !SymbolEqualityComparer.Default.Equals(symbol.Type, parent.TypeArguments.Last())) continue;
+                !SymbolEqualityComparer.Default.Equals(symbol.Type, parent.TypeArguments.Last()))
+                continue;
             foreach (var id in expression.Body.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
             {
                 if (id.Identifier.ValueText != parameter.Identifier.ValueText ||
-                    !SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(id, cancellation).Symbol, symbol)) continue;
+                    !SymbolEqualityComparer.Default.Equals(semantic.GetSymbolInfo(id, cancellation).Symbol, symbol))
+                    continue;
                 if (id.Parent is MemberAccessExpressionSyntax access && access.Expression == id &&
                     semantic.GetSymbolInfo(access, cancellation).Symbol is IPropertySymbol or IFieldSymbol)
                     group.Reads.Add(Member(access.Name.Identifier.ValueText));
@@ -119,7 +124,8 @@ internal sealed partial class DslParser
             var parameter = owner.InstanceConstructors.SelectMany(c => c.Parameters).FirstOrDefault(p =>
                 SymbolEqualityComparer.Default.Equals(p.Type, type) && p.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellation).Parent?.Parent is ClassDeclarationSyntax);
             receiver = field?.Name ?? parameter?.Name ?? throw new Unsupported(8, call);
-            if (_definition.Static) receiver = "Singleton." + receiver;
+            if (_definition.Static)
+                receiver = "Singleton." + receiver;
         }
         var child = new Child(TypeName(type), receiver, IsAsync(type, new(SymbolEqualityComparer.Default) { owner }, call),
             _definition.Children.Count, property.IsReferenceType);
@@ -137,13 +143,16 @@ internal sealed partial class DslParser
         var async = type.AllInterfaces.Any(i => i.OriginalDefinition.ToDisplayString() == "ZenValidation.IAsyncValidator<T>");
         foreach (var method in type.GetMembers("DefineRules").OfType<IMethodSymbol>())
         {
-            if (method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellation) is not MethodDeclarationSyntax definition) continue;
+            if (method.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(cancellation) is not MethodDeclarationSyntax definition)
+                continue;
             var model = semantic.Compilation.GetSemanticModel(definition.SyntaxTree);
             foreach (var call in definition.DescendantNodes().OfType<InvocationExpressionSyntax>().Where(c => c.Expression is MemberAccessExpressionSyntax))
             {
-                if (Name(call) == "MustAsync") async = true;
+                if (Name(call) == "MustAsync")
+                    async = true;
                 if (Name(call) == "SetValidator" && model.GetSymbolInfo(call, cancellation).Symbol is IMethodSymbol nested &&
-                    nested.TypeArguments.FirstOrDefault() is INamedTypeSymbol next) async |= IsAsync(next, path, root);
+                    nested.TypeArguments.FirstOrDefault() is INamedTypeSymbol next)
+                    async |= IsAsync(next, path, root);
             }
         }
         path.Remove(type);

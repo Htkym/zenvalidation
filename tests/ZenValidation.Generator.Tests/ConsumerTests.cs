@@ -6,8 +6,14 @@ using ZenValidation.Reactive;
 namespace ZenValidation.Generator.Tests;
 
 [Flags]
-public enum Access { Read = 1, Write = 2 }
-public enum Colour { Red = 1, Blue = 2, Azure = Blue }
+public enum Access
+{
+    Read = 1, Write = 2
+}
+public enum Colour
+{
+    Red = 1, Blue = 2, Azure = Blue
+}
 public record Booking(string? Code, int Start, int End, bool Active, Access Access = Access.Read, Colour Colour = Colour.Red);
 [ZenValidator]
 public sealed partial class BookingValidator : Validator<Booking>
@@ -95,8 +101,17 @@ public class ConsumerTests
         Assert.Equal(1, validator.Validate(model, "submit").Count);
         Assert.Empty(validator.Validate(model, "submit").ToDictionary());
         Assert.Equal(4, validator.Validate(model, "*").Count);
-        Assert.True(validator.IsValid(model with { Active = false, Code = "OK" }));
-        Assert.Equal(2, validator.Validate(model with { Active = false, Code = null, Colour = (Colour)42 }).Count);
+        Assert.True(validator.IsValid(model with
+        {
+            Active = false,
+            Code = "OK"
+        }));
+        Assert.Equal(2, validator.Validate(model with
+        {
+            Active = false,
+            Code = null,
+            Colour = (Colour)42
+        }).Count);
     }
 
     [Fact]
@@ -110,7 +125,10 @@ public class ConsumerTests
         Assert.Equal(EnvelopeValidator.Members.Booking.Id, result[2].PropertyId);
         Assert.Equal("Scores[1]", result[3].PropertyPath);
         Assert.Equal("Tags[0]", result[4].PropertyPath);
-        Assert.Equal("NotNull", EnvelopeValidator.ValidateFirst(request with { Booking = null })[0].ErrorCode);
+        Assert.Equal("NotNull", EnvelopeValidator.ValidateFirst(request with
+        {
+            Booking = null
+        })[0].ErrorCode);
         Assert.True(TopicValidator.IsValid(1, new(1, 0)));
         Assert.Equal("ROUTE", TopicValidator.Validate(2, new(1, 0))[0].ErrorCode);
     }
