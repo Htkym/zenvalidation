@@ -11,9 +11,10 @@ public ref struct ValidationBuffer
     private List<int[]?>? _deepIndices;
     private int _count;
     private readonly bool _failFast;
+    private readonly bool _truncate;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ValidationBuffer(Span<ValidationToken> initialBuffer, bool failFast = false)
+    public ValidationBuffer(Span<ValidationToken> initialBuffer, bool failFast = false, bool truncate = false)
     {
         _span = initialBuffer;
         _rented = null;
@@ -21,6 +22,13 @@ public ref struct ValidationBuffer
         _deepIndices = null;
         _count = 0;
         _failFast = failFast;
+        _truncate = truncate;
+    }
+
+    public void Prefix(int offset, ValidationChildPath path, int first = -1, int second = -1)
+    {
+        for (int i = offset; i < Math.Min(_count, _span.Length); i++)
+            _span[i] = path.Map(_span[i], first, second);
     }
 
     public readonly int Count => _count;
@@ -37,12 +45,14 @@ public ref struct ValidationBuffer
             _count = idx + 1;
             return;
         }
+        if (_truncate) { _count++; return; }
         GrowAndAdd(new ValidationToken(descriptorId, index0, index1));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void AddDynamic(int descriptorId, string? customMessage, int index0 = -1, int index1 = -1, int[]? deepIndices = null)
     {
+        if (_truncate) { Add(descriptorId, index0, index1); return; }
         _dynamicMessages ??= [];
         _deepIndices ??= [];
         int slot = _dynamicMessages.Count;
@@ -61,16 +71,16 @@ public ref struct ValidationBuffer
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void GrowAndAdd(in ValidationToken token)
     {
-        int nextLen = Math.Max(_span.Length * 2, 16);
-        var next = ArrayPool<ValidationToken>.Shared.Rent(nextLen);
-        _span[.._count].CopyTo(next);
-        if (_rented is not null)
-        {
-            ArrayPool<ValidationToken>.Shared.Return(_rented, clearArray: false);
-        }
-        _rented = next;
-        _span = next;
+        _span = Grow(_span, ref _rented);
         _span[_count++] = token;
+    }
+
+    public static ValidationToken[] Grow(scoped ReadOnlySpan<ValidationToken> written, ref ValidationToken[]? rented)
+    {
+        var next = ArrayPool<ValidationToken>.Shared.Rent(Math.Max(checked(written.Length * 2), 16));
+        written.CopyTo(next);
+        if (rented != null) ArrayPool<ValidationToken>.Shared.Return(rented);
+        return rented = next;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
