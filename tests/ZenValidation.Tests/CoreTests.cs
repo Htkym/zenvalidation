@@ -32,6 +32,19 @@ public class CoreTests
     }
 
     [Fact]
+    public void BlankTextMatchesUnicodeWhiteSpace()
+    {
+        Assert.True(ZenTextRules.IsBlank(null));
+        const string alphabet = " \t\r\n\v\f\u0085\u00a0\u1680\u2003\u2028\u2029\u202f\u205f\u3000";
+        var padding = Gen.String[Gen.Int[0, alphabet.Length - 1].Select(i => alphabet[i]), 0, 16];
+        Gen.Select(padding, Gen.Char, Gen.Bool).Sample((spaces, ch, prepend) =>
+        {
+            var text = prepend ? ch + spaces : spaces + ch;
+            return ZenTextRules.IsBlank(spaces) && ZenTextRules.IsBlank(text) == string.IsNullOrWhiteSpace(text);
+        }, iter: 10_000);
+    }
+
+    [Fact]
     public void EmailSeparatorsMatchTheScalarContract()
     {
         const string alphabet = "abc.ABC1-+@é例\u0140\u012e\u0120 \t";

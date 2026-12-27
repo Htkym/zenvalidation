@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
@@ -12,19 +13,22 @@ public static class ZenTextRules
         SearchValues.Create(" \t\r\n\0<>()[]\\,;:\"");
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static bool IsBlank([NotNullWhen(false)] string? value)
+        => string.IsNullOrEmpty(value) || value[0] is <= ' ' or >= '\u0085' && string.IsNullOrWhiteSpace(value);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsValidEmail(ReadOnlySpan<char> value)
     {
         if (Vector128.IsHardwareAccelerated && (uint)(value.Length - 8) <= 8)
         {
-            var chars = MemoryMarshal.Cast<char, ushort>(value);
-            var first = Vector128.Create(chars);
-            var last = Vector128.Create(chars[^8..]);
-            var max = Vector128.Create((ushort)byte.MaxValue);
-            var text = Vector128.Narrow(Vector128.Min(first, max), Vector128.Min(last, max));
+            ref var start = ref MemoryMarshal.GetReference(MemoryMarshal.Cast<char, ushort>(value));
+            var first = Vector128.LoadUnsafe(ref start);
+            var last = Vector128.LoadUnsafe(ref start, (nuint)(value.Length - 8));
+            var text = Vector128.NarrowWithSaturation(first, last);
             var atChars = Vector128.Equals(text, Vector128.Create((byte)'@'));
             var ats = atChars.ExtractMostSignificantBits();
             var single = (ats & 255) | ((ats >> 8) << (value.Length - 8));
-            if (!BitOperations.IsPow2(single) || single == 1)
+            if (single <= 1 || !BitOperations.IsPow2(single))
                 return false;
             var dotChars = Vector128.Equals(text, Vector128.Create((byte)'.'));
             var dots = dotChars.ExtractMostSignificantBits();

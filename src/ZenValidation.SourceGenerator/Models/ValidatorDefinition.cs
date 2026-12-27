@@ -34,7 +34,7 @@ internal sealed class Group(int number, string instance, string[] indices, bool 
 }
 
 internal sealed record Step(Rule? Rule = null, Loop? Loop = null, Child? Child = null);
-internal sealed record Loop(string Index, string Kind, bool Guard, string Type)
+internal sealed record Loop(string Index, string Kind, bool Guard, string Type, string Element)
 {
     public List<Group> Groups { get; } = [];
 }

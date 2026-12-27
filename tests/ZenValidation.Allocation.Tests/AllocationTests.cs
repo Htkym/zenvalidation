@@ -3,7 +3,7 @@ using ZenValidation.Internal;
 namespace ZenValidation.Allocation.Tests;
 
 public sealed record Line(int Quantity, decimal UnitPrice);
-public sealed record Cart(string Customer, decimal Subtotal, decimal Discount, Line[] Lines);
+public sealed record Cart(string Customer, decimal Subtotal, decimal Discount, Line?[] Lines);
 
 [ZenValidator]
 public sealed partial class CartValidator : Validator<Cart>
@@ -64,6 +64,23 @@ public class AllocationTests
         };
         Assert.Equal("Lines[31].UnitPrice", CartValidator.Validate(many)[63].PropertyPath);
         Check(() => CartValidator.ValidateTokens(many, stackalloc ValidationToken[64]), 64, 0);
+    }
+
+    [Fact]
+    public void ArrayDecisionSkipsNullsAndRejectsAnErrorAtAnyPosition()
+    {
+        for (int length = 1; length <= 9; length++)
+        {
+            var cart = new Cart("OK", 10, 0, new Line[length]);
+            Assert.True(CartValidator.IsValid(cart));
+            for (int i = 0; i < length; i++)
+            {
+                cart.Lines[i] = new Line(1, 0);
+                Assert.False(CartValidator.IsValid(cart));
+                cart.Lines[i] = new Line(1, 1);
+            }
+            Assert.True(CartValidator.IsValid(cart));
+        }
     }
 
     [Fact]
