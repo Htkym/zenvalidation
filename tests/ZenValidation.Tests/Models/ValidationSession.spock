@@ -1,0 +1,66 @@
+const GUARD: Bool;
+
+struct State {
+    generation: 1..=2,
+    old_pending: Bool,
+    new_done: Bool,
+    store_valid: Bool,
+}
+
+impl State {
+    action start() -> State {
+        State { generation: 1, old_pending: true, new_done: false, store_valid: true }
+    }
+
+    action edit(self) -> State {
+        require self.generation == 1;
+        Self {
+            ..self,
+            generation: 2,
+        }
+    }
+
+    action finish_old(self) -> State {
+        require self.old_pending;
+        Self {
+            ..self,
+            old_pending: false,
+            store_valid: GUARD && self.generation == 2 && self.store_valid,
+        }
+    }
+
+    action finish_new(self) -> State {
+        require self.generation == 2 && !self.new_done;
+        Self {
+            ..self,
+            new_done: true,
+            store_valid: true,
+        }
+    }
+
+    action next(self) -> State {
+        any { self.edit(), self.finish_old(), self.finish_new() }
+    }
+
+    fn done(self) -> Bool {
+        self.new_done && !self.old_pending
+    }
+
+    fn latest_wins(self) -> Bool {
+        !self.new_done || self.store_valid
+    }
+}
+
+model fixed {
+    const GUARD = true;
+    init = State::start;
+    next = State::next;
+    terminal = State::done;
+    invariants = [State::latest_wins];
+}
+
+model bug_missing_guard {
+    ..fixed;
+    const GUARD = false;
+    expect = invariant(State::latest_wins);
+}

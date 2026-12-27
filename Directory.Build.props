@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <Version>0.1.0</Version>
+    <Authors>tkym</Authors>
+    <RepositoryUrl>https://github.com/Htkym/zenvalidation</RepositoryUrl>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);ZenValidation.Generated</InterceptorsNamespaces>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Deterministic>true</Deterministic>
+    <DebugType>portable</DebugType>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+</Project>
