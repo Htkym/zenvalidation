@@ -41,7 +41,7 @@ for name, assets in packages.items():
         require(package.read("README.md") == (root / "src" / name / "README.md").read_bytes(), f"{name} README differs")
         require(set(assets) <= set(package.namelist()), f"{name} is missing generator or build assets")
 
-        for framework, di, web in (("net10.0", "10.0.0", "10.0.16"), ("net11.0", "11.0.0", "11.0.0")):
+        for framework, web in (("net10.0", "10.0.16"), ("net11.0", "11.0.0")):
             base = f"lib/{framework}/{name}"
             require(base + ".dll" in package.namelist(), f"{name} is missing {framework}")
             pdb = symbols.read(base + ".pdb")
@@ -51,12 +51,13 @@ for name, assets in packages.items():
             deps = {d.get("id"): d.get("version") for d in group}
             expected = {
                 "ZenValidation.Abstractions": {},
-                "ZenValidation": {"ZenValidation.Abstractions": version,
-                                  "Microsoft.Extensions.DependencyInjection.Abstractions": di},
+                "ZenValidation": {"ZenValidation.Abstractions": version},
                 "ZenValidation.AspNetCore": {"ZenValidation": version, "Microsoft.AspNetCore.OpenApi": web},
                 "ZenValidation.Blazor": {"ZenValidation": version, "Microsoft.AspNetCore.Components.Forms": web},
                 "ZenValidation.Zendiator": {"ZenValidation": version, "Zendiator": "2.0.0"},
             }
+            if framework == "net10.0":
+                expected["ZenValidation"]["Microsoft.Extensions.DependencyInjection.Abstractions"] = "10.0.0"
             require(deps == expected[name], f"Unexpected dependencies for {base}: {deps}")
 
 manifest = "".join(f"{sha256(file.read_bytes()).hexdigest()}  {file.name}\n" for file in files)
