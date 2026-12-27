@@ -10,7 +10,7 @@ internal sealed partial class ValidatorEmitter
         Boolean, Sync, Preflight, Async, Full, Buffered, Bits, FilteredBits, Tokens, First
     }
 
-    private static bool Include(Step step, Mode mode)
+    private static bool Include(StepModel step, Mode mode)
     {
         if (mode is not (Mode.Preflight or Mode.Async))
             return true;
@@ -19,7 +19,7 @@ internal sealed partial class ValidatorEmitter
         return (step.Rule?.Async ?? step.Child!.Async) == (mode == Mode.Async);
     }
 
-    private void WriteGroups(List<Group> groups, Mode mode)
+    private void WriteGroups(IEnumerable<GroupModel> groups, Mode mode)
     {
         foreach (var g in groups)
         {
@@ -27,7 +27,7 @@ internal sealed partial class ValidatorEmitter
             if (steps.Length == 0)
                 continue;
             var conditions = new List<string>();
-            if (g.Indices.Length == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits)
+            if (g.Indices.Count == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits)
                 conditions.Add(Mask(g.Root, "mask"));
             var scoped = d.Key == null && AllGroups(d.Groups).Any(x => x.RuleSet != null);
             var selected = $"(ruleSet == {(g.RuleSet == null ? "null" : DslParser.Quote(g.RuleSet))} || ruleSet == \"*\")";
@@ -46,7 +46,7 @@ internal sealed partial class ValidatorEmitter
             var cascade = mode is not (Mode.Boolean or Mode.First) && g.Stop && steps.Length > 1;
             var count = mode switch
             {
-                Mode.Bits when g.Indices.Length != 0 => "(failures, higher)",
+                Mode.Bits when g.Indices.Count != 0 => "(failures, higher)",
                 Mode.Bits or Mode.FilteredBits => "failures",
                 Mode.Tokens or Mode.Full => "written",
                 _ => "buf.Count"
@@ -77,9 +77,9 @@ internal sealed partial class ValidatorEmitter
         }
     }
 
-    private static string Indices(Group g) => string.Concat(g.Indices.Take(2).Select(index => ", " + index));
+    private static string Indices(GroupModel g) => string.Concat(g.Indices.Take(2).Select(index => ", " + index));
 
-    private void WriteLoop(Group g, Loop loop, Mode mode)
+    private void WriteLoop(GroupModel g, LoopModel loop, Mode mode)
     {
         var v = g.Value;
         var i = loop.Index;
@@ -106,7 +106,7 @@ internal sealed partial class ValidatorEmitter
         Line("} }");
     }
 
-    private void WriteChild(Group g, Child child, Mode mode)
+    private void WriteChild(GroupModel g, Child child, Mode mode)
     {
         var v = g.Value;
         Line(child.Nullable ? $"if ({v} is not null) {{" : "{");
@@ -132,7 +132,7 @@ internal sealed partial class ValidatorEmitter
         Line("}");
     }
 
-    private void WriteRule(Group g, Rule rule, Mode mode)
+    private void WriteRule(GroupModel g, RuleModel rule, Mode mode)
     {
         var condition = rule.Condition;
         if (rule.Async)
@@ -146,14 +146,14 @@ internal sealed partial class ValidatorEmitter
         Line($"if ({condition}) {{");
         if (mode == Mode.Boolean)
             Line("return false;");
-        else if (mode == Mode.Bits && g.Indices.Length != 0)
+        else if (mode == Mode.Bits && g.Indices.Count != 0)
             Line($"int bit = {rule.Id} + {g.Indices[0]} * {_stride}; if (bit < 64) failures |= 1UL << bit; else higher |= 1UL << (bit - 64);");
         else if (mode is Mode.Bits or Mode.FilteredBits)
             Line($"failures |= 1UL << {rule.Id};");
         else if (mode == Mode.Full)
         {
             Line($"if (written++ == 0) first = new(__base + {rule.Id}{Indices(g)}); else {{");
-            if (g.Indices.Length != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Group.Indices.Length != 0))
+            if (g.Indices.Count != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Arity != 0))
                 Line("if (written - 2 == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
             Line($"tokens[written - 2] = new(__base + {rule.Id}{Indices(g)}); }}");
         }
@@ -163,7 +163,7 @@ internal sealed partial class ValidatorEmitter
             Line($"if ((uint)written < (uint)destination.Length) destination[written] = new(__base + {rule.Id}{Indices(g)}); written++;");
         else
         {
-            var deep = g.Indices.Length > 2 ? ", [" + string.Join(", ", g.Indices) + "]" : "";
+            var deep = g.Indices.Count > 2 ? ", [" + string.Join(", ", g.Indices) + "]" : "";
             if (rule.Dynamic == null && deep.Length == 0)
                 Line($"buf.Add(__base + {rule.Id}{Indices(g)});");
             else

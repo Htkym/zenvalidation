@@ -6,18 +6,18 @@ using static ZenValidation.SourceGenerator.DslParser;
 
 namespace ZenValidation.SourceGenerator;
 
-internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
+internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
 {
     private readonly StringBuilder _code = new();
     private void Line(string line) => _code.AppendLine(line);
     private string Modifier => d.Static ? "static " : "";
-    private static string Contract(ValidatorDefinition model) => "global::ZenValidation.I" + (model.Async ? "Async" : "") +
+    private static string Contract(ValidatorSnapshot model) => "global::ZenValidation.I" + (model.Async ? "Async" : "") +
         (model.Key != null ? "Keyed" : "") + "Validator<" + (model.Key == null ? "" : model.Key + ", ") + model.Model + ">";
     private string Interface => Contract(d);
     private string Arguments => d.Key == null ? "in instance" : "in key, in instance";
     private string Parameters => (d.Key == null ? "" : "in " + d.Key + " key, ") + "in " + d.Model + " instance";
 
-    public static string Register(ValidatorDefinition model)
+    public static string Register(ValidatorSnapshot model)
     {
         string type = "global::" + model.Name;
         var args = string.Join(", ", model.Parameters.Select(p => $"sp.GetRequiredService<{p}>()"));
@@ -27,7 +27,7 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         return model.Key == null ? setup + $"\nservices.TryAddSingleton({type}.Schema);" : setup;
     }
 
-    public static string Plan(ValidatorDefinition model)
+    public static string Plan(ValidatorSnapshot model)
     {
         var rows = new List<string>();
         foreach (var root in model.Groups)
@@ -46,7 +46,7 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         return string.Join("\n", rows);
     }
 
-    public static string Emit(ValidatorDefinition model) => new ValidatorEmitter(model).Generate();
+    public static string Emit(ValidatorSnapshot model) => new ValidatorEmitter(model).Generate();
 
     private string Generate()
     {
@@ -83,15 +83,14 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         Line("private static readonly global::ZenValidation.ValidationRuleDescriptor[] __rules = [");
         foreach (var rule in d.Rules)
         {
-            var g = rule.Group;
-            Line($"new({g.Root}, {Quote(g.Member)}, {Quote(g.Path)}, {Quote(rule.Code)}, {Quote(rule.Message)}, {g.Indices.Length}, (global::ZenValidation.ValidationSeverity){rule.Severity}),");
+            Line($"new({rule.Root}, {Quote(rule.Member)}, {Quote(rule.Path)}, {Quote(rule.Code)}, {Quote(rule.Message)}, {rule.Arity}, (global::ZenValidation.ValidationSeverity){rule.Severity}),");
         }
         Line("];");
         Line("private static readonly int __base = global::ZenValidation.ValidationDescriptorRegistry.RegisterBlock(__rules);");
         foreach (var g in AllGroups(d.Groups))
             foreach (var step in g.Steps)
                 if (step.Child is { } child)
-                    Line($"private static readonly ValidationChildPath __path{child.Id} = new({g.Root}, {Quote(g.Path)}, {g.Indices.Length});");
+                    Line($"private static readonly ValidationChildPath __path{child.Id} = new({g.Root}, {Quote(g.Path)}, {g.Indices.Count});");
 
         Line($"public static global::ZenValidation.ValidationSchema<{d.Model}> Schema {{ get; }} = new(__rules, [");
         foreach (var byRoot in d.Groups.Where(g => g.Conditions.Count == 0 && g.RuleSet == null && !g.Path.Contains(".")).GroupBy(g => g.Root))
@@ -112,14 +111,14 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             var propertyName = d.Members[byRoot.Key];
             if (!constraints.ContainsKey("IsRequired"))
                 constraints.Add("IsRequired", "false");
-            if (d.JsonNames.TryGetValue(propertyName, out var key))
+            if (d.JsonNames[byRoot.Key] is { } key)
                 constraints.Add("JsonPropertyName", Quote(key));
             Line($"new({byRoot.Key}, {Quote(propertyName)}, {string.Join(", ", constraints.Select(c => c.Key + ": " + c.Value))}),");
         }
         Line($"], {(d.Async ? "true" : "false")});");
     }
 
-    private static IEnumerable<Group> AllGroups(List<Group> groups)
+    private static IEnumerable<GroupModel> AllGroups(IEnumerable<GroupModel> groups)
     {
         foreach (var g in groups)
         {
@@ -177,7 +176,7 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
     private int _stride;
     private int _prefix;
 
-    private void WideArray(Group group, Loop loop, string ruleArg)
+    private void WideArray(GroupModel group, LoopModel loop, string ruleArg)
     {
         Line($"private {Modifier}ValidationResult __Wide({Parameters}, {loop.Type} {group.Value}, ulong failures{ruleArg}) {{");
         Line("var buf = new ValidationBuffer(stackalloc ValidationToken[16]); try {");
@@ -194,15 +193,15 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         Line($"public {Modifier}bool IsValid({Parameters}{ruleSet}) {{");
         WriteGroups(d.Groups, Mode.Boolean);
         Line("return true; }");
-        bool simple = d.Children.Count == 0 && d.Rules.All(r => r.Dynamic == null && r.Group.Indices.Length <= 2);
-        bool flat = simple && d.Rules.Count <= 64 && d.Rules.All(r => r.Group.Indices.Length == 0);
+        bool simple = d.ChildCount == 0 && d.Rules.All(r => r.Dynamic == null && r.Arity <= 2);
+        bool flat = simple && d.Rules.Count <= 64 && d.Rules.All(r => r.Arity == 0);
         if (simple)
         {
             Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) {{");
             if (!flat && d.Rules.Count <= 64 && d.Groups.Last().Steps.Last().Loop is { Kind: "Length" } tail &&
                 AllGroups(d.Groups).Sum(g => g.Steps.Count(s => s.Loop != null)) == 1)
             {
-                _stride = d.Rules.Count(r => r.Group.Indices.Length == 1);
+                _stride = d.Rules.Count(r => r.Arity == 1);
                 _prefix = d.Rules.Count - _stride;
                 Line("ulong failures = 0, higher = 0;");
                 WriteGroups(d.Groups, Mode.Bits);
@@ -233,7 +232,7 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         if (!flat && (!simple || d.Key == null))
         {
             Line($"private {Modifier}ValidationResult __Collect({Parameters}, PropertyMask mask, bool failFast{ruleArg}) {{");
-            Line($"var buf = new ValidationBuffer(stackalloc ValidationToken[{(d.Rules.Count <= 8 && d.Children.Count == 0 && d.Groups.All(g => g.Steps.All(s => s.Loop == null)) ? 8 : 16)}], failFast);");
+            Line($"var buf = new ValidationBuffer(stackalloc ValidationToken[{(d.Rules.Count <= 8 && d.ChildCount == 0 && d.Groups.All(g => g.Steps.All(s => s.Loop == null)) ? 8 : 16)}], failFast);");
             Line($"try {{ AppendErrors({Arguments}, ref buf, mask{rs}); return buf.ToResult(); }} finally {{ buf.Dispose(); }} }}");
         }
         Line($"public {Modifier}void AppendErrors({Parameters}, ref ValidationBuffer buf, PropertyMask mask{ruleArg}) {{");

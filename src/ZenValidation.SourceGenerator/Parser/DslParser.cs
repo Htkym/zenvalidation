@@ -30,17 +30,17 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
     private static ExpressionSyntax Arg(InvocationExpressionSyntax call, int index = 0)
         => call.ArgumentList.Arguments.Count > index ? call.ArgumentList.Arguments[index].Expression : throw new Unsupported(2, call);
 
-    public static ValidatorModel Parse(GeneratorAttributeSyntaxContext ctx, CancellationToken ct)
+    public static ParsedValidator Parse(GeneratorAttributeSyntaxContext ctx, CancellationToken ct)
     {
         var type = (INamedTypeSymbol)ctx.TargetSymbol;
         if (ctx.TargetNode is not ClassDeclarationSyntax cls || !cls.Modifiers.Any(SyntaxKind.PartialKeyword) ||
             type.BaseType is not { } parent || parent.OriginalDefinition.ToDisplayString() is not
                 ("ZenValidation.Validator<T>" or "ZenValidation.KeyedValidator<TKey, TMessage>") ||
             type.Arity != 0 || type.IsAbstract)
-            return new(type.ToDisplayString(), "", "", "", "", false, new([Issue.At(1, ctx.TargetNode)]));
+            return new(type.ToDisplayString(), null, new([Issue.At(1, ctx.TargetNode)]));
         var method = type.GetMembers("DefineRules").OfType<IMethodSymbol>().FirstOrDefault(m => m.IsOverride);
         if (method?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(ct) is not MethodDeclarationSyntax syntax)
-            return new(type.ToDisplayString(), "", "", "", "", false, new([Issue.At(2, cls)]));
+            return new(type.ToDisplayString(), null, new([Issue.At(2, cls)]));
         var semantic = syntax.SyntaxTree == ctx.SemanticModel.SyntaxTree ? ctx.SemanticModel :
             ctx.SemanticModel.Compilation.GetSemanticModel(syntax.SyntaxTree);
         var parser = new DslParser(semantic, type, parent, ct);
@@ -55,8 +55,7 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         }
         var d = parser._definition;
         var valid = !parser._issues.Any(i => i.Code is not (7 or 9 or 10 or 12));
-        return new(d.Name, d.Model, valid ? ValidatorEmitter.Emit(d) : "", valid ? ValidatorEmitter.Register(d) : "",
-            valid ? ValidatorEmitter.Plan(d) : "", d.Async, new(parser._issues));
+        return new(d.Name, valid ? ValidatorSnapshot.Create(d) : null, new(parser._issues));
     }
 
     private void Read(MethodDeclarationSyntax method, ClassDeclarationSyntax cls)
