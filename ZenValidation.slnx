@@ -4,6 +4,8 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/ZenValidation.Abstractions/ZenValidation.Abstractions.csproj" />
+    <Project Path="src/ZenValidation.AspNetCore/ZenValidation.AspNetCore.csproj" />
+    <Project Path="src/ZenValidation.Blazor/ZenValidation.Blazor.csproj" />
     <Project Path="src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" />
     <Project Path="src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" />
     <Project Path="src/ZenValidation.Zendiator/ZenValidation.Zendiator.csproj" />
@@ -13,6 +15,7 @@
     <Project Path="tests/ZenValidation.Allocation.Tests/ZenValidation.Allocation.Tests.csproj" />
     <Project Path="tests/ZenValidation.Generator.Tests/ZenValidation.Generator.Tests.csproj" />
     <Project Path="tests/ZenValidation.Tests/ZenValidation.Tests.csproj" />
+    <Project Path="tests/ZenValidation.Web.Tests/ZenValidation.Web.Tests.csproj" />
     <Project Path="tests/ZenValidation.Zendiator.Tests/ZenValidation.Zendiator.Tests.csproj" />
   </Folder>
 </Solution>
