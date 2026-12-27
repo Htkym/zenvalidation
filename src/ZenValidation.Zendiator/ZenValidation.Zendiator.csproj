@@ -3,7 +3,8 @@
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <IsPackable>true</IsPackable>
     <IsAotCompatible>true</IsAotCompatible>
-    <Description>Validation middleware and route diagnostics for Zendiator.</Description>
+    <Description>Request validation and route diagnostics for Zendiator CQRS handlers. Return typed failures or stop invalid messages before dispatch.</Description>
+    <PackageTags>zendiator;cqrs;middleware;roslyn</PackageTags>
   </PropertyGroup>
   <Import Project="../../build/Zendiator.props" />
   <PropertyGroup Condition="'$(ZendiatorVersion)' == '2.1.0-local.97e7341'">

@@ -1,5 +1,6 @@
 param(
-    [string]$RuntimeIdentifier = $(if ($IsWindows) { "win-x64" } else { "linux-x64" })
+    [string]$RuntimeIdentifier = $(if ($IsWindows) { "win-x64" } else { "linux-x64" }),
+    [string]$SamplesPath = (Join-Path $PSScriptRoot "../samples")
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,7 +22,7 @@ if ($IsWindows) {
 
 foreach ($sample in "ZenValidation.AotSmoke", "ZenValidation.Zendiator.AotSmoke") {
     $destination = Join-Path $root "artifacts/aot-smoke/$RuntimeIdentifier/$sample"
-    dotnet publish "$root/samples/$sample/$sample.csproj" @flags -o $destination
+    dotnet publish "$SamplesPath/$sample/$sample.csproj" @flags -o $destination
     $name = if ($IsWindows) { "$sample.exe" } else { $sample }
     & (Join-Path $destination $name) --verify
 }

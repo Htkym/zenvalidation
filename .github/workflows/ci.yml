@@ -1,4 +1,4 @@
-name: ci
+name: CI
 
 on:
   push:
@@ -8,16 +8,28 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  ZendiatorVersion: 2.0.0
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
           dotnet-version: 10.0.x
+      - name: Check documentation links and benchmark tables
+        run: python3 scripts/check-docs.py
       - name: Build release binaries
         run: dotnet build ZenValidation.slnx -c Release
       - name: Check formatting
@@ -38,6 +50,15 @@ jobs:
             dotnet "$benchmarks" --allocations
           done
       - name: Pack runtime libraries and analyzers
-        run: dotnet pack ZenValidation.slnx -c Release --no-build -o artifacts/packages
-      - name: Publish and run both native consumers
-        run: pwsh -NoProfile -File scripts/Test-NativeAot.ps1 -RuntimeIdentifier linux-x64
+        run: |
+          dotnet pack ZenValidation.slnx -c Release --no-build -o artifacts/release
+          python3 scripts/verify-packages.py artifacts/release
+      - name: Run documentation examples, web tests and Native AOT from the packages
+        run: pwsh -NoProfile -File scripts/Test-Packages.ps1 -RuntimeIdentifier linux-x64
+      - name: Preserve verified main packages and symbols
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: nuget-${{ github.sha }}-${{ github.run_attempt }}
+          path: artifacts/release/
+          if-no-files-found: error

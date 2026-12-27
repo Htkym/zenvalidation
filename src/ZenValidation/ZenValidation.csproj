@@ -3,7 +3,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsAotCompatible>true</IsAotCompatible>
     <IsPackable>true</IsPackable>
-    <Description>Source-generated validation with inline failures and incremental form validation.</Description>
+    <Description>Source-generated C# validation for .NET 10 and .NET 11. Define fluent rules for DTOs and collections, validate asynchronously or write errors to a caller-owned span. Supports Native AOT.</Description>
+    <PackageTags>roslyn;source-generator;fluent-validation;dto;zero-allocation</PackageTags>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../ZenValidation.Abstractions/ZenValidation.Abstractions.csproj" />
