@@ -26,6 +26,9 @@ public sealed class ZenInlineValidatedMiddleware<TRequest>(IValidator<TRequest> 
 [Middleware]
 public sealed class ZenGuardValidationMiddleware<TRequest>(IValidator<TRequest> validator)
 {
+    public void Finally(in TRequest request, ValidateOrThrowAttribute settings, SendExitInfo exit) =>
+        MultiValidation<TRequest>.Complete(in request, settings, exit.Success);
+
     public void Before(in TRequest request, ValidateOrThrowAttribute settings)
     {
         if (!MultiValidation<TRequest>.IsRepeat(in request, settings))
@@ -54,6 +57,9 @@ public sealed class ZenAsyncUnionValidationMiddleware<TRequest>(IAsyncValidator<
 [Middleware]
 public sealed class ZenAsyncGuardValidationMiddleware<TRequest>(IAsyncValidator<TRequest> validator)
 {
+    public void Finally(in TRequest request, ValidateAsyncOrThrowAttribute settings, SendExitInfo exit) =>
+        MultiValidation<TRequest>.Complete(in request, settings, exit.Success);
+
     public ValueTask BeforeAsync(TRequest request, ValidateAsyncOrThrowAttribute settings, CancellationToken token)
     {
         if (MultiValidation<TRequest>.IsRepeat(in request, settings))
@@ -84,6 +90,9 @@ public sealed class ZenConventionUnionMiddleware<TRequest, TResponse>(IValidator
 [Middleware]
 public sealed class ZenConventionGuardMiddleware<TRequest>(IValidator<TRequest> validator)
 {
+    public void Finally(in TRequest request, SendExitInfo exit) =>
+        MultiValidation<TRequest>.Complete(in request, typeof(IValidatedOrThrow), exit.Success);
+
     public void Before(in TRequest request)
     {
         if (!MultiValidation<TRequest>.IsRepeat(in request, typeof(IValidatedOrThrow)))

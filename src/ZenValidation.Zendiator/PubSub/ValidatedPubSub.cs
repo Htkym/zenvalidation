@@ -45,6 +45,7 @@ public static class ZenPubSubPublisherExtensions
         return Complete(publisher.PublishAsync(key, message, cancellationToken, strategy));
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public static async ValueTask<ValidationResult> PublishValidatedAsync<TMessage>(
         this IPublisher<TMessage> publisher,
         TMessage message,
@@ -62,6 +63,7 @@ public static class ZenPubSubPublisherExtensions
         return result;
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public static async ValueTask<ValidationResult> PublishValidatedAsync<TKey, TMessage>(
         this IPublisher<TKey, TMessage> publisher,
         TKey key,

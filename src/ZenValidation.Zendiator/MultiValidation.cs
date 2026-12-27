@@ -30,28 +30,35 @@ public static class MultiValidation<TRequest>
         return s_pending?.Value is { } batch && batch.Current.IsRepeat(in request, settings);
     }
 
+    internal static void Complete(in TRequest request, object settings, bool success)
+    {
+        if (s_current.IsActive)
+            s_current.Complete(in request, settings, success);
+        else if (s_pending?.Value is { } batch)
+            batch.Current.Complete(in request, settings, success);
+    }
+
     public struct Batch : IDisposable
     {
         private readonly TRequest _request;
         private object? _settings;
+        private int _depth;
 
         internal Batch(in TRequest request) => (_request, _settings) = (request, First);
 
         internal readonly bool IsActive => _settings is not null;
 
-        internal bool IsRepeat(in TRequest request, object settings)
-        {
-            if (!IsActive || !(typeof(TRequest).IsValueType
-                ? EqualityComparer<TRequest>.Default.Equals(_request, request)
-                : ReferenceEquals(_request, request)))
-                return false;
-            if (ReferenceEquals(_settings, First))
-            {
-                _settings = settings;
-                return false;
-            }
+        private readonly bool Matches(in TRequest request) => IsActive && (typeof(TRequest).IsValueType
+            ? EqualityComparer<TRequest>.Default.Equals(_request, request)
+            : ReferenceEquals(_request, request));
 
-            return ReferenceEquals(_settings, settings);
+        internal bool IsRepeat(in TRequest request, object settings) =>
+            Matches(in request) && _depth++ == 0 && ReferenceEquals(_settings, settings);
+
+        internal void Complete(in TRequest request, object settings, bool success)
+        {
+            if (Matches(in request) && _depth > 0 && --_depth == 0)
+                _settings = success ? settings : First;
         }
 
         public readonly void Dispose() => s_current = this;

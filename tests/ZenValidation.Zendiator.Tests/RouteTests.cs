@@ -103,6 +103,38 @@ public sealed class RouteTests : IDisposable
     }
 
     [Fact]
+    public async Task Named_registration_limits_generated_multi_routes_to_its_handlers()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(_calls).AddZenValidation();
+        services.AddZendiator<BatchRoutes>(c =>
+        {
+            c.AddHandler<First>();
+            c.AddHandler<Second>();
+        });
+        using var provider = services.BuildServiceProvider(true);
+        using var scope = provider.CreateScope();
+        var sender = scope.ServiceProvider.GetRequiredService<Generated.BatchRoutes.IZendiator>();
+        Assert.Equal([2, 3], sender.SendAll(new Lookup(2), Token));
+        var result = await sender.SendAllAsync(new ParallelLookup(2), Token);
+        Assert.Equal([2, 3], result);
+        Assert.Equal((2, 4), (_calls.Checks, _calls.Handles));
+    }
+
+    [Fact]
+    public void A_reentrant_check_cannot_reuse_a_pending_or_failed_validation()
+    {
+        var concrete = Assert.IsType<global::Zendiator.Mediator>(_mediator);
+        _calls.OnCheck = () =>
+        {
+            _calls.OnCheck = null;
+            Assert.Throws<ValidationException>(() => concrete.SendAll(new Lookup(0), Token));
+        };
+        Assert.Throws<ValidationException>(() => _mediator.SendAll(new Lookup(0), Token));
+        Assert.Equal((2, 0), (_calls.Checks, _calls.Handles));
+    }
+
+    [Fact]
     public async Task Multi_dispatch_is_scoped_to_the_call_even_for_the_same_input()
     {
         var value = new Lookup(3);

@@ -6,10 +6,12 @@ public sealed class Calls
     public int Handles;
     public bool Suspend;
     public Action? OnHandle;
+    public Action? OnCheck;
 
     public bool Check(int number)
     {
         Interlocked.Increment(ref Checks);
+        OnCheck?.Invoke();
         return number > 0;
     }
 
@@ -121,7 +123,17 @@ public sealed partial class DynamicValidator(Calls calls) : Validator<Dynamic>
 }
 
 [ZenValidator]
-public sealed partial class KeyedValidator(Calls calls) : KeyedValidator<int, Dynamic>
+public sealed partial class LookupKeyValidator(Calls calls) : KeyedValidator<int, ParallelLookup>
+{
+    protected override void DefineRules(KeyedRuleBuilder<int, ParallelLookup> rules)
+    {
+        rules.MustMatch((key, x) => key == x.Number).WithErrorCode("KeyMismatch");
+        rules.ForMessage(x => x.Number).MustAsync((_, number, token) => calls.CheckAsync(number, token));
+    }
+}
+
+[ZenValidator]
+public sealed partial class DynamicKeyValidator(Calls calls) : KeyedValidator<int, Dynamic>
 {
     protected override void DefineRules(KeyedRuleBuilder<int, Dynamic> rules) =>
         rules.MustMatch((key, x) => calls.Check(key == x.Number ? x.Number : 0)).WithErrorCode("KeyMismatch");

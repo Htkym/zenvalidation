@@ -101,6 +101,30 @@ public sealed class PubSubTests : IDisposable
     }
 
     [Fact]
+    public async Task Suspended_validation_must_finish_before_publish_and_honor_cancellation()
+    {
+        _calls.Suspend = true;
+        var publisher = Services.GetRequiredService<IPublisher<ParallelLookup>>();
+        var keyed = Services.GetRequiredService<IPublisher<int, ParallelLookup>>();
+        var validator = Services.GetRequiredService<IAsyncValidator<ParallelLookup>>();
+        var keyedValidator = Services.GetRequiredService<IAsyncKeyedValidator<int, ParallelLookup>>();
+        using var subscriber = Services.GetRequiredService<ISubscriber<ParallelLookup>>().Subscribe(m => _calls.Handle(m.Number));
+        using var keyedSubscriber = Services.GetRequiredService<ISubscriber<int, ParallelLookup>>().Subscribe(2, m => _calls.Handle(m.Number));
+        var message = new ParallelLookup(2);
+        Assert.False((await publisher.PublishValidatedAsync(new ParallelLookup(0), validator, Token)).IsValid);
+        var failed = await keyed.PublishValidatedAsync(2, new ParallelLookup(1), keyedValidator, Token);
+        Assert.Equal("KeyMismatch", failed[0].ErrorCode);
+        Assert.Equal(0, _calls.Handles);
+        Assert.True((await publisher.PublishValidatedAsync(message, validator, Token)).IsValid);
+        Assert.True((await keyed.PublishValidatedAsync(2, message, keyedValidator, Token)).IsValid);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        _calls.OnCheck = cancellation.Cancel;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+            await keyed.PublishValidatedAsync(2, message, keyedValidator, cancellation.Token));
+        Assert.Equal(2, _calls.Handles);
+    }
+
+    [Fact]
     public async Task Cancellation_precedes_validation_and_subscriber_failures_are_not_lost()
     {
         var publisher = Services.GetRequiredService<IPublisher<Dynamic>>();

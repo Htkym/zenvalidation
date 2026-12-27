@@ -112,3 +112,5 @@ public sealed record Enqueue(int Number) : ISyncRequest<Cascaded<int, VoidReques
 
 public sealed record Dynamic(int Number) : INotification;
 #endif
+
+public sealed class BatchRoutes;
