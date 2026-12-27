@@ -80,6 +80,7 @@ public static class ZenPubSubPublisherExtensions
         return result;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ValidationResult TryPublish<TMessage>(
         this ISyncPublisher<TMessage> publisher,
         in TMessage message,
@@ -100,6 +101,7 @@ public static class ZenPubSubPublisherExtensions
         return result;
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static ValidationResult TryPublish<TKey, TMessage>(
         this ISyncPublisher<TKey, TMessage> publisher,
         TKey key,
