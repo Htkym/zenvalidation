@@ -57,6 +57,11 @@ internal sealed partial class DslParser
         }
         else
         {
+            if (arguments.Length > 0 && arguments[0] == "instance" && !_definition.Full)
+            {
+                _definition.Full = true;
+                _issues.Add(Issue.At(12, expression));
+            }
             names = invoke.Parameters.Select((_, i) => "arg" + i).ToArray();
             body = "=> " + expression + "(" + string.Join(", ", names) + ");";
         }
@@ -76,6 +81,8 @@ internal sealed partial class DslParser
             body.Ancestors().OfType<InvocationExpressionSyntax>().Where(c => c.Expression is MemberAccessExpressionSyntax &&
                 Name(c) is "When" or "Unless").Select(c => Arg(c)).OfType<LambdaExpressionSyntax>()))
         {
+            if (expression.Parent?.Parent?.Parent is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax } call &&
+                Name(call) is "For" or "ForMessage") continue;
             var parameter = (expression as SimpleLambdaExpressionSyntax)?.Parameter ??
                 (expression as ParenthesizedLambdaExpressionSyntax)?.ParameterList.Parameters.FirstOrDefault();
             if (parameter == null || semantic.GetDeclaredSymbol(parameter, cancellation) is not IParameterSymbol symbol ||

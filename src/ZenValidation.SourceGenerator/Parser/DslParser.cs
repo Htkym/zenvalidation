@@ -15,6 +15,7 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
     private readonly List<Issue> _issues = [];
     private readonly ValidatorDefinition _definition = new(owner.ToDisplayString(), TypeName(parent.TypeArguments.Last()),
         parent.Arity == 2 ? TypeName(parent.TypeArguments[0]) : null);
+    private readonly Dictionary<string, ITypeSymbol> _memberTypes = [];
     private bool _stop;
     private int _next;
 
@@ -86,6 +87,7 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                     || member is not (IPropertySymbol { IsIndexer: false } or IFieldSymbol)
                     || d.Members.Contains(member.Name)) continue;
                 d.Members.Add(member.Name);
+                _memberTypes.Add(member.Name, member is IPropertySymbol property ? property.Type : ((IFieldSymbol)member).Type);
                 var json = member.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() ==
                     "System.Text.Json.Serialization.JsonPropertyNameAttribute");
                 if (json?.ConstructorArguments.FirstOrDefault().Value is string key) d.JsonNames.Add(member.Name, key);
@@ -114,9 +116,9 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         var current = body;
         while (current is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call)
         {
-            if (semantic.GetSymbolInfo(call, cancellation).Symbol is not IMethodSymbol method || method.IsExtensionMethod ||
+            if (!DirectCall(call) && (semantic.GetSymbolInfo(call, cancellation).Symbol is not IMethodSymbol method || method.IsExtensionMethod ||
                 method.ContainingNamespace.ToDisplayString() != "ZenValidation" ||
-                call.ArgumentList.Arguments.Any(a => a.NameColon != null && method.Parameters[call.ArgumentList.Arguments.IndexOf(a)].Name != a.NameColon.Name.Identifier.ValueText))
+                call.ArgumentList.Arguments.Any(a => a.NameColon != null && method.Parameters[call.ArgumentList.Arguments.IndexOf(a)].Name != a.NameColon.Name.Identifier.ValueText)))
                 throw new Unsupported(2, call);
             chain.Push(call);
             current = access.Expression;
@@ -159,7 +161,9 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
             group.ValueExpression = Access(context.Instance, path);
             group.Path = context.Path.Length == 0 ? path : context.Path + "." + path;
             group.Root = context.Root >= 0 ? context.Root : Member(path.Split('.')[0]);
-            property = ((IMethodSymbol)semantic.GetSymbolInfo(first, cancellation).Symbol!).TypeArguments[0];
+            property = context.Root < 0 && _memberTypes.TryGetValue(path, out var direct) ? direct :
+                semantic.GetSymbolInfo(first, cancellation).Symbol is IMethodSymbol { TypeArguments.Length: 1 } selector
+                    ? selector.TypeArguments[0] : throw new Unsupported(3, first);
             var parts = path.Split('.');
             for (int i = 1; i < parts.Length; i++)
             {
@@ -221,6 +225,17 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         if (group.Steps.Count == 0) throw new Unsupported(2, first);
     }
 
+    private static bool DirectCall(InvocationExpressionSyntax call)
+    {
+        if (((MemberAccessExpressionSyntax)call.Expression).Name is not IdentifierNameSyntax) return false;
+        return Name(call) switch
+        {
+            "For" or "ForMessage" => call.ArgumentList.Arguments.Count == 1 && call.ArgumentList.Arguments[0] is { Expression: LambdaExpressionSyntax, NameColon: null },
+            "NotEmpty" or "Empty" or "NotNull" or "Null" or "Email" or "IsInEnum" => call.ArgumentList.Arguments.Count == 0,
+            _ => false
+        };
+    }
+
     private int Member(string name)
     {
         var members = _definition.Members;
@@ -236,3 +251,4 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
             "System.Collections.Generic.List<T>" or "System.Collections.Generic.IList<T>" ? "Count" : "Enumerable";
     }
 }
+

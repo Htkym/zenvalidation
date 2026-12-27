@@ -24,17 +24,24 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         var setup = model.Static
             ? $"services.TryAddSingleton<{type}>({type}.Singleton);\nservices.TryAddSingleton<{Contract(model)}>({type}.Instance);"
             : $"services.TryAddScoped<{type}>(static sp => new {type}({args}));\nservices.TryAddScoped<{Contract(model)}>(static sp => sp.GetRequiredService<{type}>());";
-        return setup + $"\nservices.TryAddSingleton({type}.Schema);";
+        return model.Key == null ? setup + $"\nservices.TryAddSingleton({type}.Schema);" : setup;
     }
 
     public static string Plan(ValidatorDefinition model)
     {
-        var rows = model.Rules.Select(r =>
+        var rows = new List<string>();
+        foreach (var root in model.Groups)
         {
-            var g = r.Group;
-            var reads = model.Full ? "*" : string.Join(", ", model.Groups.First(root => root.Root == g.Root).Reads.OrderBy(i => i).Select(i => model.Members[i]));
-            return $"| {model.Name} | {model.Model.Replace("global::", "")} | {(r.Async ? "Async" : "Sync")} | {g.Path} | {r.Name} | {reads} |";
-        });
+            var reads = model.Full ? "*" : string.Join(", ", root.Reads.OrderBy(i => i).Select(i => model.Members[i]));
+            foreach (var group in AllGroups([root]))
+                foreach (var step in group.Steps)
+                {
+                    if (step.Loop != null) continue;
+                    var mode = (step.Rule?.Async ?? step.Child!.Async) ? "Async" : "Sync";
+                    var rule = step.Rule?.Name ?? "SetValidator " + step.Child!.Type.Replace("global::", "");
+                    rows.Add($"| {model.Name} | {model.Model.Replace("global::", "")} | {mode} | {group.Path} | {rule} | {reads} |");
+                }
+        }
         return string.Join("\n", rows);
     }
 
@@ -174,9 +181,9 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             }
             else
             {
-                Line("Span<ValidationToken> tokens = stackalloc ValidationToken[16]; ValidationToken[]? rented = null; int written = 0; try {");
+                Line("ValidationToken first = default; Span<ValidationToken> tokens = stackalloc ValidationToken[16]; ValidationToken[]? rented = null; int written = 0; try {");
                 WriteGroups(d.Groups, Mode.Full);
-                Line("return ValidationResult.FromTokens(tokens[..written]); } finally { if (rented != null) global::System.Buffers.ArrayPool<ValidationToken>.Shared.Return(rented); } }");
+                Line("return written <= 1 ? ValidationResult.FromToken(first) : ValidationResult.FromTokens(first, tokens[..(written - 1)]); } finally { if (rented != null) global::System.Buffers.ArrayPool<ValidationToken>.Shared.Return(rented); } }");
             }
             Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) {{");
             WriteGroups(d.Groups, Mode.First);
@@ -223,6 +230,28 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         Line($"int {Interface}.ValidateTokens({Parameters}, Span<ValidationToken> destination{ruleArg}) => ValidateTokens(in instance, destination, ruleSet);");
     }
 
+    private void SingleAsync(string input, string options)
+    {
+        var g = d.Groups[0];
+        var asyncRule = d.Rules.Single(r => r.Async);
+        Line($"private {Modifier}ValueTask<ValidationResult> __Run({input}, PropertyMask mask, bool failFast{options}) {{");
+        Line("cancellationToken.ThrowIfCancellationRequested();");
+        Line($"if (!({Mask(g.Root, "mask")})) return default;");
+        if (g.RuleSet != null) Line($"if (ruleSet != {Quote(g.RuleSet)} && ruleSet != \"*\") return default;");
+        foreach (var condition in g.Conditions) Line($"if (!({condition})) return default;");
+        Line($"var {g.Value} = {g.ValueExpression};");
+        foreach (var r in d.Rules.Where(r => !r.Async))
+            Line($"if ({r.Condition}) return new(ValidationResult.FromToken(new(__base + {r.Id})));");
+        Line($"var pending = {asyncRule.Condition};");
+        Line("if (!pending.IsCompletedSuccessfully) return __Await(pending, cancellationToken);");
+        Line("bool valid = pending.Result; cancellationToken.ThrowIfCancellationRequested();");
+        Line($"return valid ? default : new(ValidationResult.FromToken(new(__base + {asyncRule.Id}))); }}");
+        Line("[global::System.Runtime.CompilerServices.AsyncMethodBuilder(typeof(global::System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder<>))]");
+        Line("private static async ValueTask<ValidationResult> __Await(ValueTask<bool> pending, CancellationToken token) {");
+        Line("bool valid = await pending.ConfigureAwait(false); token.ThrowIfCancellationRequested();");
+        Line($"return valid ? default : ValidationResult.FromToken(new(__base + {asyncRule.Id})); }}");
+    }
+
     private void AsyncMethods()
     {
         var key = d.Key == null ? "" : d.Key + " key, ";
@@ -239,6 +268,12 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             Line($"public {Modifier}ValueTask<ValidationResult> {name}({signature}{defaults}) => __Run({args}, {(mask ? "targetMask" : "PropertyMask.All")}, {(name == "ValidateFirstAsync" ? "true" : "false")}{pass});");
             if (d.Static)
                 Line($"ValueTask<ValidationResult> {Interface}.{name}({signature}{options}) => {name}({args}{(mask ? ", targetMask" : "")}{pass});");
+        }
+        if (d.Groups.Count == 1 && d.Groups[0].Stop && d.Rules.Count(r => r.Async) == 1 &&
+            d.Groups[0].Steps.All(s => s.Rule is { Dynamic: null }))
+        {
+            SingleAsync(input, options);
+            return;
         }
         Line("[global::System.Runtime.CompilerServices.AsyncMethodBuilder(typeof(global::System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder<>))]");
         Line($"private {Modifier}async ValueTask<ValidationResult> __Run({input}, PropertyMask mask, bool failFast{options}) {{");

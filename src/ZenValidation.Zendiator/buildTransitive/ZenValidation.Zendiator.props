@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <Compile Include="$(MSBuildThisFileDirectory)ZenValidationModule.cs" Link="ZenValidationModule.cs" />
+  </ItemGroup>
+</Project>

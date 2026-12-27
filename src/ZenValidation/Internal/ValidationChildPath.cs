@@ -6,15 +6,31 @@ public sealed class ValidationChildPath(ushort propertyId, string prefix, byte a
 {
     private readonly ConcurrentDictionary<int, int> _mapped = new();
 
-    public ValidationToken Map(ValidationToken token, int first, int second)
+    internal ValidationToken Map(ValidationToken token, ReadOnlySpan<int> indices)
     {
         var id = _mapped.GetOrAdd(token.DescriptorId, static (id, self) => self.MapDescriptor(id), this);
-        return new(id, arity == 0 ? token.Index0 : first, arity switch
+        return new(id, arity == 0 ? token.Index0 : indices[0], arity switch
         {
             0 => token.Index1,
             1 => token.Index0,
-            _ => second
+            _ => indices[1]
         }, token.DynamicSlot);
+    }
+
+    internal int[]? Combine(ValidationToken child, ReadOnlySpan<int> indices, int[]? childIndices)
+    {
+        if (arity == 0) return childIndices;
+        int count = arity + child.Descriptor.PathArity;
+        if (count <= 2) return null;
+        var all = new int[count];
+        indices.CopyTo(all);
+        if (childIndices != null) childIndices.CopyTo(all, arity);
+        else
+        {
+            if (arity < count) all[arity] = child.Index0;
+            if (arity + 1 < count) all[arity + 1] = child.Index1;
+        }
+        return all;
     }
 
     private int MapDescriptor(int id)

@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Runtime.CompilerServices;
 
 namespace ZenValidation.Internal;
@@ -14,11 +16,21 @@ public static class ZenTextRules
     {
         if (value.Length is < 5 or > 320)
             return false;
-        if (value.ContainsAny(ForbiddenEmailChars))
-            return false;
-
+        if (Vector256.IsHardwareAccelerated && (uint)(value.Length - 8) <= 8)
+        {
+            var chars = MemoryMarshal.Cast<char, ushort>(value);
+            var text = Vector256.Create(Vector128.Create(chars), Vector128.Create(chars[^8..]));
+            var ats = Vector256.Equals(text, Vector256.Create((ushort)'@')).ExtractMostSignificantBits();
+            var single = (ats & 255) | ((ats >> 8) << (value.Length - 8));
+            if (!BitOperations.IsPow2(single) || single == 1) return false;
+            var dots = Vector256.Equals(text, Vector256.Create((ushort)'.')).ExtractMostSignificantBits();
+            var positions = (dots & 255) | ((dots >> 8) << (value.Length - 8));
+            if ((positions & (1 | (single >> 1) | (single << 1) | (1u << (value.Length - 1)))) != 0 || positions <= single)
+                return false;
+            return !value.ContainsAny(ForbiddenEmailChars);
+        }
         int at = value.IndexOf('@');
-        if (at <= 0 || at != value.LastIndexOf('@'))
+        if (at <= 0 || at != value.LastIndexOf('@') || value.ContainsAny(ForbiddenEmailChars))
             return false;
 
         var local = value[..at];

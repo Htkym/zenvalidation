@@ -22,30 +22,32 @@ internal sealed partial class ValidatorEmitter
             if (steps.Length == 0) continue;
             var conditions = new List<string>();
             if (g.Indices.Length == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits) conditions.Add(Mask(g.Root, "mask"));
-            if (g.Indices.Length == 0 && d.Key == null && d.Groups.Any(x => x.RuleSet != null))
-                conditions.Add($"(ruleSet == {(g.RuleSet == null ? "null" : DslParser.Quote(g.RuleSet))} || ruleSet == \"*\")");
-            if (g.Stop && mode == Mode.Async)
-            {
-                var sync = g.Steps.Where(s => s.Rule?.Async == false).Select(s => s.Rule!.Id).ToList();
-                if (sync.Count > 0)
-                    conditions.Add($"!buf.Failed(__base + {sync.Min()}, __base + {sync.Max()}{Indices(g)})");
-            }
+            var scoped = d.Key == null && AllGroups(d.Groups).Any(x => x.RuleSet != null);
+            var selected = $"(ruleSet == {(g.RuleSet == null ? "null" : DslParser.Quote(g.RuleSet))} || ruleSet == \"*\")";
+            var nestedSets = steps.Any(s => s.Loop != null);
+            if (scoped && !nestedSets) conditions.Add(selected);
+            var track = g.Stop && g.Steps.Any(s => Include(s, Mode.Preflight)) && g.Steps.Any(s => Include(s, Mode.Async));
+            var key = $"{g.Value.Substring(1)}, [{string.Join(", ", g.Indices)}]";
+            if (track && mode == Mode.Async) conditions.Add($"!buf.Stopped({key})");
             conditions.AddRange(g.Conditions);
             if (conditions.Count != 0) Line($"if ({string.Join(" && ", conditions)})");
             Line("{");
             Line($"var {g.Value} = {g.ValueExpression};");
             var cascade = mode is not (Mode.Boolean or Mode.First) && g.Stop && steps.Length > 1;
             var count = mode switch { Mode.Bits or Mode.FilteredBits => "failures", Mode.Tokens or Mode.Full => "written", _ => "buf.Count" };
-            if (cascade) Line($"var before{g.Value} = {count};");
+            if (cascade || track && mode == Mode.Preflight) Line($"var before{g.Value} = {count};");
             for (int i = 0; i < steps.Length; i++)
             {
                 var step = steps[i];
                 if (cascade && i > 0) Line($"if ({count} == before{g.Value}) {{");
+                if (scoped && nestedSets && step.Loop == null) Line($"if ({selected}) {{");
                 if (step.Loop != null) WriteLoop(g, step.Loop, mode);
                 else if (step.Child != null) WriteChild(g, step.Child, mode);
                 else WriteRule(g, step.Rule!, mode);
+                if (scoped && nestedSets && step.Loop == null) Line("}");
                 if (cascade && i > 0) Line("}");
             }
+            if (track && mode == Mode.Preflight) Line($"if (before{g.Value} != buf.Count) buf.Stop({key});");
             Line("}");
         }
     }
@@ -85,14 +87,14 @@ internal sealed partial class ValidatorEmitter
         {
             Line("int offset = buf.Count;");
             Line($"{receiver}.AppendErrors(in {v}, ref buf, PropertyMask.All, {rs});");
-            Line($"buf.Prefix(offset, __path{child.Id}{Indices(g)}); if (buf.ShouldStop) return;");
+            Line($"buf.Prefix(offset, __path{child.Id}, [{string.Join(", ", g.Indices)}]); if (buf.ShouldStop) return;");
         }
         else
         {
             if (child.Async)
                 Line($"var result = await (failFast ? {receiver}.ValidateFirstAsync({v}, cancellationToken, {rs}) : {receiver}.ValidateAsync({v}, cancellationToken, {rs})).ConfigureAwait(false);");
             else Line($"var result = failFast ? {receiver}.ValidateFirst(in {v}, {rs}) : {receiver}.Validate(in {v}, {rs});");
-            Line($"foreach (var error in result) buf.AddChild(error, __path{child.Id}{Indices(g)});");
+            Line($"foreach (var error in result) buf.AddChild(error, __path{child.Id}, [{string.Join(", ", g.Indices)}]);");
             Line("if (failFast && buf.Count != 0) return buf.ToResult();");
         }
         Line("}");
@@ -114,9 +116,10 @@ internal sealed partial class ValidatorEmitter
         else if (mode is Mode.Bits or Mode.FilteredBits) Line($"failures |= 1UL << {rule.Id};");
         else if (mode == Mode.Full)
         {
+            Line($"if (written++ == 0) first = new(__base + {rule.Id}{Indices(g)}); else {{");
             if (g.Indices.Length != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Group.Indices.Length != 0))
-                Line("if (written == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
-            Line($"tokens[written++] = new(__base + {rule.Id}{Indices(g)});");
+                Line("if (written - 2 == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
+            Line($"tokens[written - 2] = new(__base + {rule.Id}{Indices(g)}); }}");
         }
         else if (mode == Mode.First) Line($"return ValidationResult.FromToken(new ValidationToken(__base + {rule.Id}{Indices(g)}));");
         else if (mode == Mode.Tokens)
@@ -127,7 +130,11 @@ internal sealed partial class ValidatorEmitter
             if (rule.Dynamic == null && deep.Length == 0)
                 Line($"buf.Add(__base + {rule.Id}{Indices(g)});");
             else
+            {
+                if (mode == Mode.Sync)
+                    Line($"if (buf.TokensOnly) buf.Add(__base + {rule.Id}{Indices(g)}); else");
                 Line($"buf.AddDynamic(__base + {rule.Id}, {rule.Dynamic ?? "null"}{Indices(g)}{deep});");
+            }
             Line(mode == Mode.Sync ? "if (buf.ShouldStop) return;" : "if (failFast) return buf.ToResult();");
         }
         Line("}");

@@ -167,6 +167,7 @@ public readonly struct ValidationError
     }
 
     public ValidationToken Token => _token;
+    internal int[]? DeepIndices => _token.DynamicSlot < 0 ? null : _dynamic?.DeepIndices?[_token.DynamicSlot];
     public ushort PropertyId => _token.Descriptor.PropertyId;
     public string PropertyName => _token.Descriptor.PropertyName;
     public string ErrorCode => _token.Descriptor.ErrorCode;
@@ -247,11 +248,15 @@ public readonly struct ValidationResult
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ValidationResult FromTokens(ReadOnlySpan<ValidationToken> tokens)
-    {
-        if (tokens.IsEmpty) return default;
-        return new(in tokens[0], tokens.Length == 1 ? null : tokens[1..].ToArray());
-    }
+    public static ValidationResult FromTokens(ValidationToken first, ReadOnlySpan<ValidationToken> rest)
+        => new(in first, rest.Length switch
+        {
+            0 => null,
+            1 => new[] { rest[0] },
+            2 => new[] { rest[0], rest[1] },
+            3 => new[] { rest[0], rest[1], rest[2] },
+            _ => rest.ToArray()
+        });
 
     public static ValidationResult FromToken(ValidationToken token) => new(in token);
 
