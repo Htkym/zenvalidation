@@ -40,7 +40,8 @@ rules.When(x => x.Active, active =>
 rules.RuleSet("submit", submit => submit.For(x => x.Reference).NotEmpty());
 ```
 
-Omit `ruleSet` to run unnamed rules. Pass `"submit"` for that set or `"*"` for all sets.
+When a validator defines named rule sets, omit `ruleSet` to run unnamed rules. Pass `"submit"` for that set or `"*"` for all sets.
+A validator with no named sets always runs its default rules.
 `WithSeverity`, `WithErrorCode` and `WithMessage` describe the preceding check.
 Any emitted token makes `ValidationResult.IsValid` false. By default `ToDictionary()` and `ValidationSession.HasErrors` count only errors.
 `ToDictionary(includeWarnings: true)` includes warnings and informational entries.
