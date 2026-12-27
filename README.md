@@ -79,21 +79,21 @@ A clean build uses Zendiator 2.0.0. Dynamic Pub/Sub requires the [separate 2.1 d
 
 ## .NET validation benchmarks
 
-Each cell shows **mean time / managed bytes per operation** for full validation. The handwritten C# implementation collects failures in a list. All seven implementations passed the same decision, error-count and property-path checks.
+All seven implementations agreed on validity, error counts and property paths for full validation. In the [0.1.1 comparison](docs/benchmarks-0.1.1.md), ZenValidation had the lowest aggregate mean and median time in all 108 paired comparisons on .NET 10 and .NET 11. It allocated the fewest bytes or tied for fewest in every comparison.
 
-.NET 11.0.0, Release, Windows 11 x64, Intel Core Ultra 7 258V, four performance cores. Eight alternating pairs per comparison after warmup. The caller reads the error count.
+The table shows **mean time / median managed bytes per call** on .NET 11.0.0, Release, Windows 11 x64, Intel Core Ultra 7 258V, four performance cores. After warmup we measured eight alternating pairs per process, with 30 launches for the valid flat order and six for each other input. Handwritten C# collects failures in a list. The caller reads the error count.
 
 | Input and failures | ZenValidation 0.1.1 | Handwritten C# | FluentValidation 12.2.0 | ValiCraft 1.0.49 | ZeroAlloc.Validation 3.2.0 | Immediate.Validations 3.10.0 | Microsoft.Extensions.Validation 11.0.1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Flat, valid | 6.02 ns / 0 B | 5.27 ns / 0 B | 141.16 ns / 680 B | 6.84 ns / 0 B | 6.05 ns / 0 B | 38.08 ns / 240 B | 388.15 ns / 1,216 B |
-| Flat, 1 error | 7.29 ns / 0 B | 17.41 ns / 120 B | 835.68 ns / 2,936 B | 57.56 ns / 272 B | 31.94 ns / 56 B | 709.23 ns / 2,072 B | 690.05 ns / 1,680 B |
-| Flat, 3 errors | 15.32 ns / 56 B | 21.73 ns / 120 B | 2,051.10 ns / 5,312 B | 101.20 ns / 488 B | 66.10 ns / 120 B | 1,502.62 ns / 3,888 B | 912.19 ns / 2,248 B |
-| 3 lines, valid | 10.54 ns / 0 B | 9.64 ns / 0 B | 1,184.06 ns / 3,608 B | 37.40 ns / 144 B | 12.58 ns / 0 B | 201.68 ns / 1,200 B | 2,163.19 ns / 6,600 B |
-| 3 lines, 1 error | 11.09 ns / 0 B | 45.33 ns / 184 B | 2,152.36 ns / 5,864 B | 90.42 ns / 480 B | 63.16 ns / 120 B | 942.13 ns / 3,224 B | 2,250.65 ns / 6,928 B |
-| 3 lines, 4 errors | 17.72 ns / 72 B | 65.46 ns / 240 B | 3,684.18 ns / 10,944 B | 210.00 ns / 1,272 B | 130.92 ns / 272 B | 2,259.75 ns / 7,792 B | 2,803.84 ns / 7,960 B |
-| 32 lines, valid | 25.97 ns / 0 B | 31.82 ns / 0 B | 8,839.51 ns / 27,912 B | 176.34 ns / 1,536 B | 47.11 ns / 0 B | 1,256.01 ns / 8,160 B | 13,838.68 ns / 45,288 B |
-| 32 lines, 1 error | 25.95 ns / 0 B | 66.54 ns / 184 B | 9,483.92 ns / 30,168 B | 252.99 ns / 1,872 B | 91.79 ns / 120 B | 1,973.31 ns / 10,184 B | 11,554.37 ns / 45,616 B |
-| 32 lines, 4 errors | 35.44 ns / 72 B | 91.15 ns / 248 B | 13,019.13 ns / 35,248 B | 395.70 ns / 2,672 B | 162.66 ns / 280 B | 3,522.56 ns / 14,760 B | 13,648.18 ns / 46,648 B |
+| Flat, valid | 6.10 ns / 0 B | 6.18 ns / 0 B | 160.17 ns / 680 B | 7.89 ns / 0 B | 7.45 ns / 0 B | 42.99 ns / 240 B | 1,126.84 ns / 1,216 B |
+| Flat, 1 error | 7.11 ns / 0 B | 21.34 ns / 120 B | 829.57 ns / 2,936 B | 58.40 ns / 272 B | 34.89 ns / 56 B | 620.31 ns / 2,072 B | 711.89 ns / 1,760 B |
+| Flat, 3 errors | 15.14 ns / 56 B | 19.79 ns / 120 B | 1,635.26 ns / 5,312 B | 90.20 ns / 488 B | 62.64 ns / 120 B | 1,311.67 ns / 3,888 B | 951.44 ns / 2,308 B |
+| 3 lines, valid | 8.53 ns / 0 B | 11.91 ns / 0 B | 1,270.58 ns / 3,608 B | 30.46 ns / 144 B | 13.26 ns / 0 B | 195.39 ns / 1,200 B | 2,088.28 ns / 6,740 B |
+| 3 lines, 1 error | 9.49 ns / 0 B | 48.66 ns / 184 B | 2,087.44 ns / 5,864 B | 110.05 ns / 480 B | 70.79 ns / 120 B | 863.58 ns / 3,224 B | 2,361.11 ns / 7,068 B |
+| 3 lines, 4 errors | 18.02 ns / 72 B | 94.51 ns / 240 B | 4,200.15 ns / 10,944 B | 227.54 ns / 1,272 B | 127.71 ns / 272 B | 2,519.94 ns / 7,792 B | 2,786.94 ns / 8,080 B |
+| 32 lines, valid | 25.15 ns / 0 B | 34.11 ns / 0 B | 11,419.04 ns / 27,912 B | 192.36 ns / 1,536 B | 53.00 ns / 0 B | 1,372.40 ns / 8,160 B | 13,591.26 ns / 45,428 B |
+| 32 lines, 1 error | 26.77 ns / 0 B | 72.14 ns / 184 B | 10,321.70 ns / 30,168 B | 262.73 ns / 1,872 B | 105.94 ns / 120 B | 2,015.02 ns / 10,184 B | 13,406.59 ns / 45,756 B |
+| 32 lines, 4 errors | 33.73 ns / 72 B | 96.34 ns / 248 B | 12,313.96 ns / 35,248 B | 383.34 ns / 2,672 B | 182.20 ns / 280 B | 3,524.16 ns / 14,760 B | 14,501.87 ns / 46,768 B |
 
 [.NET 10 and .NET 11 results for 0.1.1](docs/benchmarks-0.1.1.md) · [Raw .NET 11 samples](docs/measurements/0.1.1/net11.tsv) · [Benchmark source](benchmarks/ZenValidation.Benchmarks)
 

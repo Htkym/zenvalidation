@@ -3,7 +3,7 @@ import re
 from collections import defaultdict
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 root = Path(__file__).resolve().parents[1]
 readmes = [root / "README.md", root / "README.ja.md"]
@@ -26,24 +26,55 @@ for doc in docs:
 
 methods = ["ZenValidation", "Handwritten", "FluentValidation", "ValiCraft", "ZeroAlloc.Validation",
            "Immediate.Validations", "Microsoft.Extensions.Validation"]
-samples = defaultdict(list)
-allocations = {}
-measurements = root / "docs/measurements/0.1.1"
-with (measurements / "net11.tsv").open(encoding="utf-8") as data:
-    for row in csv.DictReader(data, delimiter="\t"):
-        key = row["suite"], row["method"]
-        samples[key].extend(Decimal(row[f"ns_{i}"]) for i in range(1, int(row["samples"]) + 1))
-        allocations[key] = Decimal(row["B/op"])
-
-
-def cell(key):
-    timing = mean(samples[key]).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
-    return f"{timing:,} ns / {allocations[key]:,.0f} B"
-
-
 suites = ["Flat/0", "Flat/1", "Flat/3", "Complex3/0", "Complex3/1", "Complex3/4",
           "Complex32/0", "Complex32/1", "Complex32/4"]
-expected = [[cell((suite, method)) for method in methods] for suite in suites]
+measurements = root / "docs/measurements/0.1.1"
+
+
+def read_comparisons(runtime):
+    pairs = defaultdict(list)
+    allocations = defaultdict(list)
+    with (measurements / f"{runtime}.tsv").open(encoding="utf-8") as data:
+        for row in csv.DictReader(data, delimiter="\t"):
+            suite, method, peer = row["suite"], row["method"], row["peer"]
+            times = pairs[suite, method, peer]
+            if int(row["samples"]) != 8 or int(row["launch"]) != len(times) // 8 + 1:
+                raise SystemExit(f"Unexpected sample set: {runtime} {suite} {method} vs {peer}")
+            times.extend(Decimal(row[f"ns_{i}"]) for i in range(1, 9))
+            size = Decimal(row["B/op"])
+            if size and (suite.endswith("/Decision") or method == "ZenValidation.Tokens"):
+                raise SystemExit(f"Expected zero allocation: {runtime} {suite} {method}")
+            allocations[suite, method].append(size)
+
+    for suite in suites + [f"{name}/Decision" for name in suites]:
+        count = 8 * (30 if suite.startswith("Flat/0") else 6)
+        decision = suite.endswith("/Decision")
+        peers = ["Handwritten"] if decision else methods[1:]
+        for peer in peers:
+            zen = pairs[suite, "ZenValidation", peer]
+            other = pairs[suite, peer, "ZenValidation"]
+            if len(zen) != count or len(other) != count:
+                raise SystemExit(f"Missing timing samples: {runtime} {suite} vs {peer}")
+            if mean(zen) >= mean(other) or median(zen) >= median(other):
+                raise SystemExit(f"Unsupported timing claim: {runtime} {suite} vs {peer}")
+            if max(allocations[suite, "ZenValidation"]) > min(allocations[suite, peer]):
+                raise SystemExit(f"Unsupported allocation claim: {runtime} {suite} vs {peer}")
+        if not decision and len(pairs[suite, "ZenValidation.Tokens", "ZenValidation"]) != count:
+            raise SystemExit(f"Missing token measurements: {runtime} {suite}")
+    return pairs, allocations
+
+
+read_comparisons("net10")
+samples, allocations = read_comparisons("net11")
+
+
+def cell(suite, method):
+    times = [t for (case, name, _), values in samples.items() if (case, name) == (suite, method) for t in values]
+    timing = mean(times).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
+    return f"{timing:,} ns / {median(allocations[suite, method]):,.0f} B"
+
+
+expected = [[cell(suite, method) for method in methods] for suite in suites]
 for doc in readmes:
     text = doc.read_text(encoding="utf-8")
     if f"| ZenValidation {measurements.name} |" not in text:
