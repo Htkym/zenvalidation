@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ZenValidation.Allocation.Tests/ZenValidation.Allocation.Tests.csproj" />
+    <Project Path="tests/ZenValidation.Generator.Tests/ZenValidation.Generator.Tests.csproj" />
     <Project Path="tests/ZenValidation.Tests/ZenValidation.Tests.csproj" />
   </Folder>
 </Solution>

@@ -129,6 +129,8 @@ internal sealed partial class DslParser
     private string Constant(ExpressionSyntax expression)
     {
         var constant = semantic.GetConstantValue(expression, cancellation);
+        if (expression is DefaultExpressionSyntax || expression.RawKind == (int)Microsoft.CodeAnalysis.CSharp.SyntaxKind.DefaultLiteralExpression)
+            return "default(" + TypeName(semantic.GetTypeInfo(expression, cancellation).ConvertedType!) + ")";
         if (!constant.HasValue)
         {
             if (semantic.GetSymbolInfo(expression, cancellation).Symbol is { IsStatic: true } symbol && symbol is IFieldSymbol or IPropertySymbol)
@@ -197,3 +199,4 @@ internal sealed partial class DslParser
         return rule;
     }
 }
+
