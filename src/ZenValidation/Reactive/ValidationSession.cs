@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace ZenValidation.Reactive;
 
@@ -7,11 +8,12 @@ public sealed class ValidationSession<T> : IDisposable
     private readonly IValidator<T>? _sync;
     private readonly IAsyncValidator<T>? _async;
     private readonly Dictionary<ushort, List<ValidationError>> _errors = [];
-    private readonly ulong[] _generations = new ulong[128];
+    private FieldGenerations _generations;
     private readonly Lock _gate = new();
     private T? _model;
     private ulong _sequence;
     private ulong _nextSync;
+    private ulong _lastFullGeneration;
     private bool _disposed;
 
     public ValidationSession(IValidator<T> validator) => _sync = validator ?? throw new ArgumentNullException(nameof(validator));
@@ -125,7 +127,7 @@ public sealed class ValidationSession<T> : IDisposable
         _sequence = generation;
         if (mask == PropertyMask.All)
         {
-            Array.Fill(_generations, generation);
+            _lastFullGeneration = generation;
             return;
         }
         MarkBits(mask.Low, 0);
@@ -152,40 +154,50 @@ public sealed class ValidationSession<T> : IDisposable
             else if (!IsCurrent(model))
                 return default;
             if (_sequence != generation)
-            {
-                var pending = mask;
-                mask = default;
-                while (!pending.IsEmpty)
-                {
-                    var bit = TakeBit(ref pending);
-                    if (_generations[bit] <= generation)
-                    {
-                        _generations[bit] = generation;
-                        mask |= PropertyMask.FromBit(bit);
-                    }
-                }
-            }
+                mask = KeepCurrentFields(mask, generation);
             if (mask.IsEmpty || result.IsValid && _errors.Count == 0)
                 return mask;
-            if (mask == PropertyMask.All)
-                _errors.Clear();
-            else if (_errors.Count > 0)
-            {
-                var clear = mask;
-                while (!clear.IsEmpty)
-                    _errors.Remove(TakeBit(ref clear));
-            }
-            foreach (var error in result)
-            {
-                var id = error.PropertyId;
-                if (!mask.Intersects(PropertyMask.FromBit(id)))
-                    continue;
-                if (!_errors.TryGetValue(id, out var list))
-                    _errors[id] = list = new(1);
-                list.Add(error);
-            }
+            UpdateErrors(mask, result);
             return mask;
         }
+    }
+
+    private void UpdateErrors(PropertyMask mask, in ValidationResult result)
+    {
+        if (mask == PropertyMask.All)
+            _errors.Clear();
+        else if (_errors.Count > 0)
+        {
+            var clear = mask;
+            while (!clear.IsEmpty)
+                _errors.Remove(TakeBit(ref clear));
+        }
+        foreach (var error in result)
+        {
+            var id = error.PropertyId;
+            if (!mask.Intersects(PropertyMask.FromBit(id)))
+                continue;
+            if (!_errors.TryGetValue(id, out var list))
+                _errors[id] = list = new(1);
+            list.Add(error);
+        }
+    }
+
+    private PropertyMask KeepCurrentFields(PropertyMask pending, ulong generation)
+    {
+        if (generation < _lastFullGeneration)
+            return default;
+        PropertyMask mask = default;
+        while (!pending.IsEmpty)
+        {
+            var bit = TakeBit(ref pending);
+            if (_generations[bit] <= generation)
+            {
+                _generations[bit] = generation;
+                mask |= PropertyMask.FromBit(bit);
+            }
+        }
+        return mask;
     }
 
     private static ushort TakeBit(ref PropertyMask mask)
@@ -208,5 +220,11 @@ public sealed class ValidationSession<T> : IDisposable
             _model = default;
             _errors.Clear();
         }
+    }
+
+    [InlineArray(128)]
+    private struct FieldGenerations
+    {
+        private ulong _element0;
     }
 }
