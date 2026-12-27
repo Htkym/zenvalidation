@@ -28,7 +28,8 @@ methods = ["ZenValidation", "Handwritten", "FluentValidation", "ValiCraft", "Zer
            "Immediate.Validations", "Microsoft.Extensions.Validation"]
 samples = defaultdict(list)
 allocations = {}
-with (root / "docs/measurements/net11.tsv").open(encoding="utf-8") as data:
+measurements = root / "docs/measurements/0.1.1"
+with (measurements / "net11.tsv").open(encoding="utf-8") as data:
     for row in csv.DictReader(data, delimiter="\t"):
         key = row["suite"], row["method"]
         samples[key].extend(Decimal(row[f"ns_{i}"]) for i in range(1, int(row["samples"]) + 1))
@@ -44,7 +45,10 @@ suites = ["Flat/0", "Flat/1", "Flat/3", "Complex3/0", "Complex3/1", "Complex3/4"
           "Complex32/0", "Complex32/1", "Complex32/4"]
 expected = [[cell((suite, method)) for method in methods] for suite in suites]
 for doc in readmes:
-    rows = [line.removesuffix(" |").split(" | ")[1:] for line in doc.read_text(encoding="utf-8").splitlines()
+    text = doc.read_text(encoding="utf-8")
+    if f"| ZenValidation {measurements.name} |" not in text:
+        raise SystemExit(f"Wrong benchmark version in {doc}")
+    rows = [line.removesuffix(" |").split(" | ")[1:] for line in text.splitlines()
             if line.startswith("| ") and " ns / " in line]
     if rows != expected:
         raise SystemExit(f"Benchmark table differs from the .NET 11 measurements in {doc}")

@@ -1,10 +1,10 @@
-# ZenValidation 0.1.0 日本語ガイド
+# ZenValidation 0.1.1 日本語ガイド
 
 [English](README.md) · [導入手順](docs/getting-started.md) · [FluentValidation からの移行](docs/migrating-from-fluentvalidation.md) · [性能比較](#性能比較) · [ドキュメント索引](llms.txt)
 
 ZenValidation は .NET 10 / .NET 11 向けの C# 入力検証ライブラリです。DTO、入れ子のオブジェクト、コレクションの検証規則を、モデルから独立したクラスに Fluent API で記述できます。FluentValidation からの移行を検討している場合や、Native AOT に対応したい場合にも使えます。
 
-Roslyn の増分ソースジェネレーターが、ビルド時に `DefineRules` を C# の条件式に変換します。最初のエラーは検証結果の構造体に保持します。[測定したケース](docs/benchmarks.md)では、ウォームアップ後の正常入力とエラー 1 件の割り当ては **0 B** でした。`Lines[2].UnitPrice` のように添字を含むエラーも対象です。
+Roslyn の増分ソースジェネレーターが、ビルド時に `DefineRules` を C# の条件式に変換します。最初のエラーは検証結果の構造体に保持します。[測定したケース](docs/benchmarks-0.1.1.md)では、ウォームアップ後の正常入力とエラー 1 件の割り当ては **0 B** でした。`Lines[2].UnitPrice` のように添字を含むエラーも対象です。
 
 単独で利用できるほか、[ASP.NET Core Minimal API と Blazor](docs/blazor-aspnetcore.md)、[Zendiator](docs/zendiator.md) とも連携できます。
 
@@ -12,12 +12,12 @@ Roslyn の増分ソースジェネレーターが、ビルド時に `DefineRules
 
 C# 14 以降を使用します。バリデーターを定義するプロジェクトに `ZenValidation` を追加してください。ソースジェネレーターも同梱しています。
 
-以下のコマンドは 0.1.0 を取得できる NuGet ソースがある場合に使えます。公開前に試すには、[ローカルフィードの作成手順](docs/getting-started.md#build-a-local-nuget-feed)をご覧ください。
+全 5 パッケージに `net10.0` と `net11.0` 用の DLL が含まれます。以下の例では .NET 11 を使います。.NET 10 で試す場合は `-f net11.0` を `-f net10.0` に変更してください。
 
 ```sh
-dotnet new console -n Orders -f net10.0
+dotnet new console -n Orders -f net11.0
 cd Orders
-dotnet add package ZenValidation --version 0.1.0
+dotnet add package ZenValidation --version 0.1.1
 ```
 
 ## 注文明細の入力を検証する
@@ -83,19 +83,19 @@ public sealed partial class OrderValidator : Validator<Order>
 
 .NET 11.0.0、Release、Windows 11 x64、Intel Core Ultra 7 258V の高性能コア 4 基を使用しました。ウォームアップ後に実行順を交互に入れ替えて各 8 ペアを測り、呼び出し側でエラー件数を読み取りました。
 
-| 入力とエラー件数 | ZenValidation 0.1.0 | 手書き C# | FluentValidation 12.2.0 | ValiCraft 1.0.49 | ZeroAlloc.Validation 3.2.0 | Immediate.Validations 3.10.0 | Microsoft.Extensions.Validation 11.0.1 |
+| 入力とエラー件数 | ZenValidation 0.1.1 | 手書き C# | FluentValidation 12.2.0 | ValiCraft 1.0.49 | ZeroAlloc.Validation 3.2.0 | Immediate.Validations 3.10.0 | Microsoft.Extensions.Validation 11.0.1 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 平坦、正常 | 5.71 ns / 0 B | 4.52 ns / 0 B | 124.89 ns / 680 B | 6.40 ns / 0 B | 6.05 ns / 0 B | 38.81 ns / 240 B | 416.61 ns / 1,216 B |
-| 平坦、1 件 | 6.09 ns / 0 B | 16.68 ns / 120 B | 719.38 ns / 2,936 B | 55.07 ns / 272 B | 29.07 ns / 56 B | 663.68 ns / 2,072 B | 548.15 ns / 1,680 B |
-| 平坦、3 件 | 15.51 ns / 56 B | 20.05 ns / 120 B | 1,590.23 ns / 5,312 B | 87.05 ns / 488 B | 70.98 ns / 120 B | 1,529.47 ns / 3,888 B | 1,110.34 ns / 2,248 B |
-| 3 明細、正常 | 9.47 ns / 0 B | 9.28 ns / 0 B | 1,177.27 ns / 3,608 B | 25.95 ns / 144 B | 9.56 ns / 0 B | 172.78 ns / 1,200 B | 1,781.23 ns / 6,600 B |
-| 3 明細、1 件 | 10.58 ns / 0 B | 45.19 ns / 184 B | 1,979.96 ns / 5,864 B | 97.01 ns / 480 B | 60.81 ns / 120 B | 828.17 ns / 3,224 B | 2,193.81 ns / 6,928 B |
-| 3 明細、4 件 | 17.43 ns / 72 B | 60.43 ns / 240 B | 3,827.82 ns / 10,944 B | 198.79 ns / 1,272 B | 136.79 ns / 272 B | 2,228.27 ns / 7,792 B | 2,621.88 ns / 7,960 B |
-| 32 明細、正常 | 24.14 ns / 0 B | 28.96 ns / 0 B | 7,568.52 ns / 27,912 B | 166.06 ns / 1,536 B | 37.18 ns / 0 B | 1,128.08 ns / 8,160 B | 11,025.52 ns / 45,288 B |
-| 32 明細、1 件 | 27.47 ns / 0 B | 69.71 ns / 184 B | 10,988.72 ns / 30,168 B | 295.37 ns / 1,872 B | 89.90 ns / 120 B | 1,909.43 ns / 10,184 B | 11,932.31 ns / 45,616 B |
-| 32 明細、4 件 | 33.38 ns / 72 B | 91.05 ns / 248 B | 12,931.59 ns / 35,248 B | 371.88 ns / 2,672 B | 140.04 ns / 280 B | 2,995.52 ns / 14,760 B | 11,357.36 ns / 46,648 B |
+| 平坦、正常 | 6.02 ns / 0 B | 5.27 ns / 0 B | 141.16 ns / 680 B | 6.84 ns / 0 B | 6.05 ns / 0 B | 38.08 ns / 240 B | 388.15 ns / 1,216 B |
+| 平坦、1 件 | 7.29 ns / 0 B | 17.41 ns / 120 B | 835.68 ns / 2,936 B | 57.56 ns / 272 B | 31.94 ns / 56 B | 709.23 ns / 2,072 B | 690.05 ns / 1,680 B |
+| 平坦、3 件 | 15.32 ns / 56 B | 21.73 ns / 120 B | 2,051.10 ns / 5,312 B | 101.20 ns / 488 B | 66.10 ns / 120 B | 1,502.62 ns / 3,888 B | 912.19 ns / 2,248 B |
+| 3 明細、正常 | 10.54 ns / 0 B | 9.64 ns / 0 B | 1,184.06 ns / 3,608 B | 37.40 ns / 144 B | 12.58 ns / 0 B | 201.68 ns / 1,200 B | 2,163.19 ns / 6,600 B |
+| 3 明細、1 件 | 11.09 ns / 0 B | 45.33 ns / 184 B | 2,152.36 ns / 5,864 B | 90.42 ns / 480 B | 63.16 ns / 120 B | 942.13 ns / 3,224 B | 2,250.65 ns / 6,928 B |
+| 3 明細、4 件 | 17.72 ns / 72 B | 65.46 ns / 240 B | 3,684.18 ns / 10,944 B | 210.00 ns / 1,272 B | 130.92 ns / 272 B | 2,259.75 ns / 7,792 B | 2,803.84 ns / 7,960 B |
+| 32 明細、正常 | 25.97 ns / 0 B | 31.82 ns / 0 B | 8,839.51 ns / 27,912 B | 176.34 ns / 1,536 B | 47.11 ns / 0 B | 1,256.01 ns / 8,160 B | 13,838.68 ns / 45,288 B |
+| 32 明細、1 件 | 25.95 ns / 0 B | 66.54 ns / 184 B | 9,483.92 ns / 30,168 B | 252.99 ns / 1,872 B | 91.79 ns / 120 B | 1,973.31 ns / 10,184 B | 11,554.37 ns / 45,616 B |
+| 32 明細、4 件 | 35.44 ns / 72 B | 91.15 ns / 248 B | 13,019.13 ns / 35,248 B | 395.70 ns / 2,672 B | 162.66 ns / 280 B | 3,522.56 ns / 14,760 B | 13,648.18 ns / 46,648 B |
 
-[.NET 10 / 11 の中央値・四分位範囲・測定条件](docs/benchmarks.md) · [.NET 11 の測定データ](docs/measurements/net11.tsv) · [ベンチマークの実装](benchmarks/ZenValidation.Benchmarks)
+[0.1.1 の .NET 10 / 11 測定結果](docs/benchmarks-0.1.1.md) · [.NET 11 の測定データ](docs/measurements/0.1.1/net11.tsv) · [ベンチマークの実装](benchmarks/ZenValidation.Benchmarks)
 
 ## ビルドとテスト
 

@@ -36,6 +36,6 @@ Inspect `obj/ZenValidationPlan.md` to see which properties each rule reads.
 Use `services.AddZenValidation()` to register injectable validators in the declaring assembly.
 Asynchronous rules use `IAsyncValidator<T>`. The core supports Native AOT.
 
-[Getting started](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md) · [Rule reference](https://github.com/Htkym/zenvalidation/blob/main/docs/rules.md) · [FluentValidation migration](https://github.com/Htkym/zenvalidation/blob/main/docs/migrating-from-fluentvalidation.md) · [Benchmarks](https://github.com/Htkym/zenvalidation/blob/main/docs/benchmarks.md)
+[Getting started](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md) · [Rule reference](https://github.com/Htkym/zenvalidation/blob/main/docs/rules.md) · [FluentValidation migration](https://github.com/Htkym/zenvalidation/blob/main/docs/migrating-from-fluentvalidation.md) · [Benchmarks](https://github.com/Htkym/zenvalidation/blob/main/docs/benchmarks-0.1.1.md)
 
 [日本語](https://github.com/Htkym/zenvalidation/blob/main/README.ja.md) · [Source and issues](https://github.com/Htkym/zenvalidation)
