@@ -70,6 +70,9 @@ public sealed class StreamHandler(Calls calls) : IStreamHandler<Rows, int>
 public sealed record Accepted(int Number);
 public union Receipt(Accepted, ValidationFailed);
 
+#if ZENDIATOR_21
+[MapPost("/orders")]
+#endif
 [Validate]
 public sealed record Save(int Number) : ISyncRequest<Receipt>, IValidated
 {

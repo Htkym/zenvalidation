@@ -16,10 +16,9 @@ public sealed class RouteTests : IDisposable
     private readonly IZendiator _mediator;
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
-    public RouteTests()
+    internal static void Register(IServiceCollection services, Calls calls)
     {
-        var services = new ServiceCollection();
-        services.AddSingleton(_calls).AddZenValidation();
+        services.AddSingleton(calls).AddZenValidation();
 #if ZENDIATOR_21
         services.AddZendiator(c =>
         {
@@ -31,6 +30,12 @@ public sealed class RouteTests : IDisposable
 #else
         services.AddZendiator();
 #endif
+    }
+
+    public RouteTests()
+    {
+        var services = new ServiceCollection();
+        Register(services, _calls);
         _provider = services.BuildServiceProvider(validateScopes: true);
         _scope = _provider.CreateScope();
         _mediator = _scope.ServiceProvider.GetRequiredService<IZendiator>();

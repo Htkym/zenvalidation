@@ -11,9 +11,14 @@
   <Import Project="../../src/ZenValidation.Zendiator/buildTransitive/ZenValidation.Zendiator.props" Condition="'$(ZendiatorVersion)' != '2.0.0'" />
   <ItemGroup>
     <ProjectReference Include="../../src/ZenValidation.Zendiator/ZenValidation.Zendiator.csproj" />
-    <ProjectReference Include="../../src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     <ProjectReference Include="../../src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" Version="4.0.3" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ZendiatorVersion)' != '2.0.0' and '$(TargetFramework)' == 'net11.0'">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Zendiator.AspNetCore" Version="$(ZendiatorVersion)" />
   </ItemGroup>
 </Project>
