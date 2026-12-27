@@ -1,5 +1,9 @@
 <Solution>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/ZenValidation.Benchmarks/ZenValidation.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/ZenValidation.AotSmoke/ZenValidation.AotSmoke.csproj" />
     <Project Path="samples/ZenValidation.Zendiator.AotSmoke/ZenValidation.Zendiator.AotSmoke.csproj" />
   </Folder>
   <Folder Name="/src/">

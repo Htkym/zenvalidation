@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.Extensions.Validation.Generated</InterceptorsNamespaces>
+  </PropertyGroup>
+  <Import Project="../../build/Zendiator.props" />
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net11.0'">
+    <LangVersion>15.0</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ZenValidation.Zendiator/ZenValidation.Zendiator.csproj" />
+    <ProjectReference Include="../../src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/ZenValidation/ZenValidation.csproj" />
+    <ProjectReference Include="../../src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="BenchmarkDotNet" Version="0.16.0-preview.2" />
+    <PackageReference Include="FluentValidation" Version="12.2.0" />
+    <PackageReference Include="ValiCraft" Version="1.0.49" />
+    <PackageReference Include="ZeroAlloc.Validation" Version="3.2.0" />
+    <PackageReference Include="Immediate.Validations" Version="3.10.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="10.0.16" Condition="'$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+    <PackageReference Include="Microsoft.Extensions.Validation" Version="11.0.1" Condition="'$(TargetFramework)' == 'net11.0'" />
+  </ItemGroup>
+</Project>
