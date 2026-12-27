@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <ZendiatorFeed>$(MSBuildThisFileDirectory)../artifacts/zendiator</ZendiatorFeed>
+    <ZendiatorVersion Condition="'$(ZendiatorVersion)' == '' and Exists('$(ZendiatorFeed)/Zendiator.PubSub.2.1.0-local.97e7341.nupkg')">2.1.0-local.97e7341</ZendiatorVersion>
+    <ZendiatorVersion Condition="'$(ZendiatorVersion)' == ''">2.0.0</ZendiatorVersion>
+    <RestoreAdditionalProjectSources Condition="Exists('$(ZendiatorFeed)')">$(RestoreAdditionalProjectSources);$(ZendiatorFeed)</RestoreAdditionalProjectSources>
+    <DefineConstants Condition="'$(ZendiatorVersion)' != '2.0.0'">$(DefineConstants);ZENDIATOR_21</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Zendiator" Version="$(ZendiatorVersion)" />
+    <PackageReference Include="Zendiator.PubSub" Version="$(ZendiatorVersion)" Condition="'$(ZendiatorVersion)' != '2.0.0'" />
+  </ItemGroup>
+</Project>

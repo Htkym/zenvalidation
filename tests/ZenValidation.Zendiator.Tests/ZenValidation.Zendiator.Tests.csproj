@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <LangVersion Condition="'$(TargetFramework)' == 'net11.0'">15.0</LangVersion>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <Import Project="../../build/Zendiator.props" />
+  <Import Project="../../src/ZenValidation.Zendiator/buildTransitive/ZenValidation.Zendiator.props" Condition="'$(ZendiatorVersion)' != '2.0.0'" />
+  <ItemGroup>
+    <ProjectReference Include="../../src/ZenValidation.Zendiator/ZenValidation.Zendiator.csproj" />
+    <ProjectReference Include="../../src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" />
+  </ItemGroup>
+</Project>

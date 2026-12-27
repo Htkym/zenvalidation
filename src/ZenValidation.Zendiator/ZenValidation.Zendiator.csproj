@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Validation middleware and route diagnostics for Zendiator.</Description>
+  </PropertyGroup>
+  <Import Project="../../build/Zendiator.props" />
+  <ItemGroup>
+    <ProjectReference Include="../ZenValidation/ZenValidation.csproj" />
+    <ProjectReference Include="../ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../ZenValidation.Zendiator.Analyzer/bin/$(Configuration)/netstandard2.0/ZenValidation.Zendiator.Analyzer.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    <Compile Remove="buildTransitive/ZenValidationModule.cs;PubSub/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ZendiatorVersion)' != '2.0.0'">
+    <Compile Include="PubSub/**/*.cs" />
+    <None Include="buildTransitive/ZenValidationModule.cs" Pack="true" PackagePath="buildTransitive" />
+    <None Update="buildTransitive/ZenValidation.Zendiator.props" Pack="true" PackagePath="buildTransitive" />
+  </ItemGroup>
+</Project>
