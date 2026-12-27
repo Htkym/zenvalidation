@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ZenValidation.Abstractions/ZenValidation.Abstractions.csproj" />
+    <Project Path="src/ZenValidation/ZenValidation.csproj" />
+  </Folder>
+</Solution>
