@@ -14,28 +14,36 @@ public static class ZenTextRules
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool IsValidEmail(ReadOnlySpan<char> value)
     {
-        if (value.Length is < 5 or > 320)
-            return false;
-        if (Vector256.IsHardwareAccelerated && (uint)(value.Length - 8) <= 8)
+        if (Vector128.IsHardwareAccelerated && (uint)(value.Length - 8) <= 8)
         {
             var chars = MemoryMarshal.Cast<char, ushort>(value);
-            var text = Vector256.Create(Vector128.Create(chars), Vector128.Create(chars[^8..]));
-            var atChars = Vector256.Equals(text, Vector256.Create((ushort)'@'));
+            var first = Vector128.Create(chars);
+            var last = Vector128.Create(chars[^8..]);
+            var max = Vector128.Create((ushort)byte.MaxValue);
+            var text = Vector128.Narrow(Vector128.Min(first, max), Vector128.Min(last, max));
+            var atChars = Vector128.Equals(text, Vector128.Create((byte)'@'));
             var ats = atChars.ExtractMostSignificantBits();
             var single = (ats & 255) | ((ats >> 8) << (value.Length - 8));
             if (!BitOperations.IsPow2(single) || single == 1)
                 return false;
-            var dotChars = Vector256.Equals(text, Vector256.Create((ushort)'.'));
+            var dotChars = Vector128.Equals(text, Vector128.Create((byte)'.'));
             var dots = dotChars.ExtractMostSignificantBits();
             var positions = (dots & 255) | ((dots >> 8) << (value.Length - 8));
             if ((positions & (1 | (single >> 1) | (single << 1) | (1u << (value.Length - 1)))) != 0 || positions <= single)
                 return false;
-            var lower = text | Vector256.Create((ushort)32);
-            var letters = Vector256.LessThan(lower - Vector256.Create((ushort)'a'), Vector256.Create((ushort)26));
-            var digits = Vector256.LessThan(text - Vector256.Create((ushort)'0'), Vector256.Create((ushort)10));
-            return Vector256.EqualsAll(letters | digits | atChars | dotChars, Vector256<ushort>.AllBitsSet)
+            var lower = text | Vector128.Create((byte)32);
+            var letters = Vector128.LessThan(lower - Vector128.Create((byte)'a'), Vector128.Create((byte)26));
+            var digits = Vector128.LessThan(text - Vector128.Create((byte)'0'), Vector128.Create((byte)10));
+            return Vector128.EqualsAll(letters | digits | atChars | dotChars, Vector128<byte>.AllBitsSet)
                 || !value.ContainsAny(ForbiddenEmailChars);
         }
+        return CheckEmail(value);
+    }
+
+    private static bool CheckEmail(ReadOnlySpan<char> value)
+    {
+        if (value.Length is < 5 or > 320)
+            return false;
         int at = value.IndexOf('@');
         if (at <= 0 || at != value.LastIndexOf('@') || value.ContainsAny(ForbiddenEmailChars))
             return false;

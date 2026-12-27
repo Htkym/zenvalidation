@@ -34,7 +34,7 @@ public class CoreTests
     [Fact]
     public void EmailSeparatorsMatchTheScalarContract()
     {
-        const string alphabet = "abc.ABC1-+@é";
+        const string alphabet = "abc.ABC1-+@é例\u0140\u012e\u0120 \t";
         var segment = Gen.String[Gen.Int[0, alphabet.Length - 1].Select(i => alphabet[i]), 0, 9];
         Gen.Select(segment, segment, segment, Gen.Bool, Gen.Char).Sample((left, middle, right, add, extra) =>
         {
