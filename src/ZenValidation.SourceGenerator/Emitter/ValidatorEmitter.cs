@@ -161,8 +161,32 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
         Line($"public {Modifier}bool IsValid({Parameters}{ruleSet}) {{");
         WriteGroups(d.Groups, Mode.Boolean);
         Line("return true; }");
-        Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, false{rs});");
-        Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, true{rs});");
+        bool simple = d.Children.Count == 0 && d.Rules.All(r => r.Dynamic == null && r.Group.Indices.Length <= 2);
+        bool flat = simple && d.Rules.Count <= 64 && d.Rules.All(r => r.Group.Indices.Length == 0);
+        if (simple)
+        {
+            Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) {{");
+            if (flat)
+            {
+                Line("ulong failures = 0;");
+                WriteGroups(d.Groups, Mode.Bits);
+                Line("return ValidationResult.FromFailures(__base, failures); }");
+            }
+            else
+            {
+                Line("Span<ValidationToken> tokens = stackalloc ValidationToken[16]; ValidationToken[]? rented = null; int written = 0; try {");
+                WriteGroups(d.Groups, Mode.Full);
+                Line("return ValidationResult.FromTokens(tokens[..written]); } finally { if (rented != null) global::System.Buffers.ArrayPool<ValidationToken>.Shared.Return(rented); } }");
+            }
+            Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) {{");
+            WriteGroups(d.Groups, Mode.First);
+            Line("return default; }");
+        }
+        else
+        {
+            Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, false{rs});");
+            Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, true{rs});");
+        }
         Line($"private {Modifier}ValidationResult __Collect({Parameters}, PropertyMask mask, bool failFast{ruleArg}) {{");
         Line($"var buf = new ValidationBuffer(stackalloc ValidationToken[{(d.Rules.Count <= 8 && d.Children.Count == 0 && d.Groups.All(g => g.Steps.All(s => s.Loop == null)) ? 8 : 16)}], failFast);");
         Line($"try {{ AppendErrors({Arguments}, ref buf, mask{rs}); return buf.ToResult(); }} finally {{ buf.Dispose(); }} }}");
@@ -175,12 +199,24 @@ internal sealed partial class ValidatorEmitter(ValidatorDefinition d)
             Line($"ValidationResult {Interface}.Validate({Parameters}{ruleArg}) => Validate({Arguments}{rs});");
         }
         if (d.Key != null) return;
-        Line($"public {Modifier}ValidationResult ValidateMask({Parameters}, PropertyMask targetMask{ruleSet}) => __Collect({Arguments}, targetMask, false, ruleSet);");
+        if (flat)
+        {
+            Line($"public {Modifier}ValidationResult ValidateMask({Parameters}, PropertyMask targetMask{ruleSet}) {{ var mask = targetMask; ulong failures = 0;");
+            WriteGroups(d.Groups, Mode.FilteredBits);
+            Line("return ValidationResult.FromFailures(__base, failures); }");
+        }
+        else Line($"public {Modifier}ValidationResult ValidateMask({Parameters}, PropertyMask targetMask{ruleSet}) => __Collect({Arguments}, targetMask, false, ruleSet);");
         Line($"public {Modifier}int ValidateTokens({Parameters}, Span<ValidationToken> destination{ruleSet}) {{");
-        Line("var buf = new ValidationBuffer(destination, truncate: true); AppendErrors(in instance, ref buf, PropertyMask.All, ruleSet); return buf.Count; }");
+        if (simple)
+        {
+            Line("int written = 0;");
+            WriteGroups(d.Groups, Mode.Tokens);
+            Line("return written; }");
+        }
+        else Line("var buf = new ValidationBuffer(destination, truncate: true); AppendErrors(in instance, ref buf, PropertyMask.All, ruleSet); return buf.Count; }");
         if (!d.Static) return;
         Line($"public static bool IsValidStatic({Parameters}) => IsValid(in instance);");
-        Line($"public static ValidationResult ValidateStatic({Parameters}, bool failFast = false) => __Collect(in instance, PropertyMask.All, failFast, null);");
+        Line($"public static ValidationResult ValidateStatic({Parameters}, bool failFast = false) => failFast ? ValidateFirst(in instance) : Validate(in instance);");
         Line($"public static int ValidateTokensStatic({Parameters}, Span<ValidationToken> destination) => ValidateTokens(in instance, destination);");
         Line($"ValidationResult {Interface}.ValidateFirst({Parameters}{ruleArg}) => ValidateFirst(in instance, ruleSet);");
         Line($"ValidationResult {Interface}.ValidateMask({Parameters}, PropertyMask targetMask{ruleArg}) => ValidateMask(in instance, targetMask, ruleSet);");

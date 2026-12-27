@@ -71,16 +71,16 @@ public ref struct ValidationBuffer
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void GrowAndAdd(in ValidationToken token)
     {
-        int nextLen = Math.Max(_span.Length * 2, 16);
-        var next = ArrayPool<ValidationToken>.Shared.Rent(nextLen);
-        _span[.._count].CopyTo(next);
-        if (_rented is not null)
-        {
-            ArrayPool<ValidationToken>.Shared.Return(_rented, clearArray: false);
-        }
-        _rented = next;
-        _span = next;
+        _span = Grow(_span, ref _rented);
         _span[_count++] = token;
+    }
+
+    public static ValidationToken[] Grow(scoped ReadOnlySpan<ValidationToken> written, ref ValidationToken[]? rented)
+    {
+        var next = ArrayPool<ValidationToken>.Shared.Rent(Math.Max(checked(written.Length * 2), 16));
+        written.CopyTo(next);
+        if (rented != null) ArrayPool<ValidationToken>.Shared.Return(rented);
+        return rented = next;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -144,4 +144,3 @@ public ref struct ValidationBuffer
         }
     }
 }
-

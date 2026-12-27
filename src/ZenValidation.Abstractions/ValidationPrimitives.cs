@@ -1,4 +1,4 @@
-using System.Buffers;
+using System.Numerics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -225,6 +225,33 @@ public readonly struct ValidationResult
     }
 
     public static ValidationResult Valid => default;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ValidationResult FromFailures(int baseId, ulong bits)
+    {
+        if (bits == 0) return default;
+        var first = new ValidationToken(baseId + BitOperations.TrailingZeroCount(bits));
+        bits &= bits - 1;
+        return new(in first, bits == 0 ? null : Remaining(baseId, bits));
+    }
+
+    private static ValidationToken[] Remaining(int baseId, ulong bits)
+    {
+        var tokens = new ValidationToken[BitOperations.PopCount(bits)];
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            tokens[i] = new(baseId + BitOperations.TrailingZeroCount(bits));
+            bits &= bits - 1;
+        }
+        return tokens;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static ValidationResult FromTokens(ReadOnlySpan<ValidationToken> tokens)
+    {
+        if (tokens.IsEmpty) return default;
+        return new(in tokens[0], tokens.Length == 1 ? null : tokens[1..].ToArray());
+    }
 
     public static ValidationResult FromToken(ValidationToken token) => new(in token);
 

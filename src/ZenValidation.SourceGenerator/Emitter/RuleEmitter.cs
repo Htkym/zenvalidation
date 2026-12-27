@@ -5,11 +5,11 @@ namespace ZenValidation.SourceGenerator;
 
 internal sealed partial class ValidatorEmitter
 {
-    private enum Mode { Boolean, Sync, Preflight, Async }
+    private enum Mode { Boolean, Sync, Preflight, Async, Full, Bits, FilteredBits, Tokens, First }
 
     private static bool Include(Step step, Mode mode)
     {
-        if (mode is Mode.Boolean or Mode.Sync) return true;
+        if (mode is not (Mode.Preflight or Mode.Async)) return true;
         if (step.Loop != null) return step.Loop.Groups.Any(g => g.Steps.Any(s => Include(s, mode)));
         return (step.Rule?.Async ?? step.Child!.Async) == (mode == Mode.Async);
     }
@@ -21,7 +21,7 @@ internal sealed partial class ValidatorEmitter
             var steps = g.Steps.Where(s => Include(s, mode)).ToArray();
             if (steps.Length == 0) continue;
             var conditions = new List<string>();
-            if (g.Indices.Length == 0 && mode != Mode.Boolean) conditions.Add(Mask(g.Root, "mask"));
+            if (g.Indices.Length == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits) conditions.Add(Mask(g.Root, "mask"));
             if (g.Indices.Length == 0 && d.Key == null && d.Groups.Any(x => x.RuleSet != null))
                 conditions.Add($"(ruleSet == {(g.RuleSet == null ? "null" : DslParser.Quote(g.RuleSet))} || ruleSet == \"*\")");
             if (g.Stop && mode == Mode.Async)
@@ -34,12 +34,13 @@ internal sealed partial class ValidatorEmitter
             if (conditions.Count != 0) Line($"if ({string.Join(" && ", conditions)})");
             Line("{");
             Line($"var {g.Value} = {g.ValueExpression};");
-            var cascade = mode != Mode.Boolean && g.Stop && steps.Length > 1;
-            if (cascade) Line($"int before{g.Value} = buf.Count;");
+            var cascade = mode is not (Mode.Boolean or Mode.First) && g.Stop && steps.Length > 1;
+            var count = mode switch { Mode.Bits or Mode.FilteredBits => "failures", Mode.Tokens or Mode.Full => "written", _ => "buf.Count" };
+            if (cascade) Line($"var before{g.Value} = {count};");
             for (int i = 0; i < steps.Length; i++)
             {
                 var step = steps[i];
-                if (cascade && i > 0) Line($"if (buf.Count == before{g.Value}) {{");
+                if (cascade && i > 0) Line($"if ({count} == before{g.Value}) {{");
                 if (step.Loop != null) WriteLoop(g, step.Loop, mode);
                 else if (step.Child != null) WriteChild(g, step.Child, mode);
                 else WriteRule(g, step.Rule!, mode);
@@ -110,6 +111,16 @@ internal sealed partial class ValidatorEmitter
         }
         Line($"if ({condition}) {{");
         if (mode == Mode.Boolean) Line("return false;");
+        else if (mode is Mode.Bits or Mode.FilteredBits) Line($"failures |= 1UL << {rule.Id};");
+        else if (mode == Mode.Full)
+        {
+            if (g.Indices.Length != 0 || d.Rules.Count > 16 || d.Rules.Take(rule.Id).Any(r => r.Group.Indices.Length != 0))
+                Line("if (written == tokens.Length) tokens = ValidationBuffer.Grow(tokens, ref rented);");
+            Line($"tokens[written++] = new(__base + {rule.Id}{Indices(g)});");
+        }
+        else if (mode == Mode.First) Line($"return ValidationResult.FromToken(new ValidationToken(__base + {rule.Id}{Indices(g)}));");
+        else if (mode == Mode.Tokens)
+            Line($"if ((uint)written < (uint)destination.Length) destination[written] = new(__base + {rule.Id}{Indices(g)}); written++;");
         else
         {
             var deep = g.Indices.Length > 2 ? ", [" + string.Join(", ", g.Indices) + "]" : "";
