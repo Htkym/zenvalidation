@@ -11,9 +11,10 @@ public ref struct ValidationBuffer
     private List<int[]?>? _deepIndices;
     private int _count;
     private readonly bool _failFast;
+    private readonly bool _truncate;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public ValidationBuffer(Span<ValidationToken> initialBuffer, bool failFast = false)
+    public ValidationBuffer(Span<ValidationToken> initialBuffer, bool failFast = false, bool truncate = false)
     {
         _span = initialBuffer;
         _rented = null;
@@ -21,6 +22,13 @@ public ref struct ValidationBuffer
         _deepIndices = null;
         _count = 0;
         _failFast = failFast;
+        _truncate = truncate;
+    }
+
+    public void Prefix(int offset, ValidationChildPath path, int first = -1, int second = -1)
+    {
+        for (int i = offset; i < Math.Min(_count, _span.Length); i++)
+            _span[i] = path.Map(_span[i], first, second);
     }
 
     public readonly int Count => _count;
@@ -37,12 +45,14 @@ public ref struct ValidationBuffer
             _count = idx + 1;
             return;
         }
+        if (_truncate) { _count++; return; }
         GrowAndAdd(new ValidationToken(descriptorId, index0, index1));
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     public void AddDynamic(int descriptorId, string? customMessage, int index0 = -1, int index1 = -1, int[]? deepIndices = null)
     {
+        if (_truncate) { Add(descriptorId, index0, index1); return; }
         _dynamicMessages ??= [];
         _deepIndices ??= [];
         int slot = _dynamicMessages.Count;
@@ -134,3 +144,4 @@ public ref struct ValidationBuffer
         }
     }
 }
+

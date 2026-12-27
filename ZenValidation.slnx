@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ZenValidation.Abstractions/ZenValidation.Abstractions.csproj" />
+    <Project Path="src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" />
     <Project Path="src/ZenValidation/ZenValidation.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ZenValidation.Allocation.Tests/ZenValidation.Allocation.Tests.csproj" />
     <Project Path="tests/ZenValidation.Tests/ZenValidation.Tests.csproj" />
   </Folder>
 </Solution>

@@ -23,9 +23,11 @@ public delegate string PropertyMessageFactory<T, in TProp>(in T instance, TProp 
 public readonly ref struct RuleBuilder<T>
 {
     public PropertyRuleBuilder<T, TProp> For<TProp>(Func<T, TProp> selector) => default;
+    public void When(Func<T, bool> condition, Action<RuleBuilder<T>> configure) { }
     public void When(RefPredicate<T> condition, Action<RuleBuilder<T>> configure)
     {
     }
+    public void Unless(Func<T, bool> condition, Action<RuleBuilder<T>> configure) { }
     public void Unless(RefPredicate<T> condition, Action<RuleBuilder<T>> configure)
     {
     }
@@ -82,7 +84,9 @@ public readonly ref struct PropertyRuleBuilder<T, TProp>
     public PropertyRuleBuilder<T, TProp> SetValidator<TChildValidator>() => default;
     public PropertyRuleBuilder<T, TProp> ForEach<TElement>(Action<RuleBuilder<TElement>> elementRules) => default;
     public PropertyRuleBuilder<T, TProp> ForEachValue<TElement>(Action<PropertyRuleBuilder<T, TElement>> elementRules) => default;
+    public PropertyRuleBuilder<T, TProp> When(Func<T, bool> condition) => default;
     public PropertyRuleBuilder<T, TProp> When(RefPredicate<T> condition) => default;
+    public PropertyRuleBuilder<T, TProp> Unless(Func<T, bool> condition) => default;
     public PropertyRuleBuilder<T, TProp> Unless(RefPredicate<T> condition) => default;
     public PropertyRuleBuilder<T, TProp> WithErrorCode(string errorCode) => default;
     public PropertyRuleBuilder<T, TProp> WithMessage(string message) => default;

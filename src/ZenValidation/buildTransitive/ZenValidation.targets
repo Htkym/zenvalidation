@@ -1,0 +1,15 @@
+<Project>
+  <Target Name="_ZenValidationWritePlan" AfterTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true' and '$(CompilerGeneratedFilesOutputPath)' != ''">
+    <ItemGroup>
+      <_ZenPlan Include="$(CompilerGeneratedFilesOutputPath)/ZenValidation.SourceGenerator/**/ZenValidation.Plan.g.cs" />
+    </ItemGroup>
+    <ReadLinesFromFile File="%(_ZenPlan.Identity)" Condition="'@(_ZenPlan)' != ''">
+      <Output TaskParameter="Lines" ItemName="_ZenLines" />
+    </ReadLinesFromFile>
+    <ItemGroup>
+      <_ZenLines Remove="#if false;#endif" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(BaseIntermediateOutputPath)ZenValidationPlan.md" Lines="@(_ZenLines)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_ZenPlan)' != ''" />
+  </Target>
+</Project>
