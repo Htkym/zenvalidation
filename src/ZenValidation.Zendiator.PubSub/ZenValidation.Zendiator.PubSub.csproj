@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>true</IsPackable>
+    <IsAotCompatible>true</IsAotCompatible>
+    <Description>Validate messages once before publishing to Zendiator.PubSub topics. Supports keyed topics, sync and async publishers, and Native AOT.</Description>
+    <PackageTags>zendiator;pubsub;topics;messaging;dependency-injection</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ZenValidation/ZenValidation.csproj" />
+    <PackageReference Include="Zendiator.PubSub" Version="2.1.0" />
+  </ItemGroup>
+</Project>

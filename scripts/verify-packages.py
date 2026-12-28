@@ -19,7 +19,12 @@ packages = {
     ],
     "ZenValidation.AspNetCore": ["buildTransitive/ZenValidation.AspNetCore.props"],
     "ZenValidation.Blazor": [],
-    "ZenValidation.Zendiator": ["analyzers/dotnet/cs/ZenValidation.Zendiator.Analyzer.dll"],
+    "ZenValidation.Zendiator": [
+        "analyzers/dotnet/cs/ZenValidation.Zendiator.Analyzer.dll",
+        "buildTransitive/ZenValidation.Zendiator.props",
+        "buildTransitive/ZenValidationModule.cs",
+    ],
+    "ZenValidation.Zendiator.PubSub": [],
 }
 
 
@@ -39,7 +44,8 @@ for name, assets in packages.items():
         repo = metadata.find("{*}repository")
         require(repo.get("commit") == commit, f"{name} does not point to HEAD")
         require(package.read("README.md") == (root / "src" / name / "README.md").read_bytes(), f"{name} README differs")
-        require(set(assets) <= set(package.namelist()), f"{name} is missing generator or build assets")
+        build_assets = {f for f in package.namelist() if f.startswith(("analyzers/", "buildTransitive/"))}
+        require(set(assets) == build_assets, f"Unexpected build assets for {name}: {build_assets ^ set(assets)}")
 
         for framework, web in (("net10.0", "10.0.16"), ("net11.0", "11.0.0")):
             base = f"lib/{framework}/{name}"
@@ -54,7 +60,8 @@ for name, assets in packages.items():
                 "ZenValidation": {"ZenValidation.Abstractions": version},
                 "ZenValidation.AspNetCore": {"ZenValidation": version, "Microsoft.AspNetCore.OpenApi": web},
                 "ZenValidation.Blazor": {"ZenValidation": version, "Microsoft.AspNetCore.Components.Forms": web},
-                "ZenValidation.Zendiator": {"ZenValidation": version, "Zendiator": "2.0.0"},
+                "ZenValidation.Zendiator": {"ZenValidation": version, "Zendiator": "2.1.0"},
+                "ZenValidation.Zendiator.PubSub": {"ZenValidation": version, "Zendiator.PubSub": "2.1.0"},
             }
             if framework == "net10.0":
                 expected["ZenValidation"]["Microsoft.Extensions.DependencyInjection.Abstractions"] = "10.0.0"

@@ -2,10 +2,8 @@ using BenchmarkDotNet.Attributes;
 using Microsoft.Extensions.DependencyInjection;
 using ZenValidation.Zendiator;
 using global::Zendiator;
-#if ZENDIATOR_21
 using ZenValidation.Zendiator.PubSub;
 using global::Zendiator.PubSub;
-#endif
 
 namespace ZenValidation.Benchmarks;
 
@@ -85,7 +83,6 @@ public class ZendiatorEndToEndBenchmarks : IDisposable
     }
 }
 
-#if ZENDIATOR_21
 [MemoryDiagnoser]
 public class TopicBenchmarks : IDisposable
 {
@@ -218,4 +215,3 @@ public class TopicBenchmarks : IDisposable
         _provider.Dispose();
     }
 }
-#endif

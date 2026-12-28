@@ -11,7 +11,6 @@ Run these commands from a clean checkout. Use a new output directory if you stil
 
 ```powershell
 $env:CI = "true"
-$env:ZendiatorVersion = "2.0.0"
 python scripts/check-docs.py
 dotnet build ZenValidation.slnx -c Release
 dotnet test --solution ZenValidation.slnx -c Release --no-build
@@ -20,17 +19,18 @@ python scripts/verify-packages.py artifacts/release
 pwsh -NoProfile -File scripts/Test-Packages.ps1
 ```
 
-The release build uses the public Zendiator dependency. Keep packages from the [2.1 snapshot](zendiator.md#build-against-a-local-zendiator-snapshot) in a separate feed.
-
-The verifier checks the five runtime packages and their portable PDB symbol packages against the version and Git commit.
+The two adapters use Zendiator 2.1.0 and Zendiator.PubSub 2.1.0 from nuget.org.
+The verifier checks all six runtime packages and their portable PDB symbol packages against the version and Git commit.
 It checks package-specific READMEs, generator and MSBuild assets, dependencies and Source Link. It writes `SHA256SUMS` in dependency order.
 The consumer checks use a local NuGet source for `ZenValidation*`, a separate cache and no project references.
-They run the documentation examples, web tests and both Native AOT samples on .NET 10 and 11. Each runtime package must include a DLL, a symbol file with Source Link and a dependency group for each target.
+They restore the core, mediator and topic examples separately and reject unexpected dependencies.
+They also run the web tests and both Native AOT samples on .NET 10 and 11.
+Check the combined sample for both the send checksum and the topic delivery count on each framework.
 
 ## Configure NuGet Trusted Publishing
 
-1. On nuget.org, sign in as the publisher and confirm permission to publish all five [package IDs](../README.md#nuget-packages).
-2. Add a [Trusted Publishing policy](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) for owner `Htkym`, repository `zenvalidation` and workflow file `publish-nuget.yml`. Leave the environment blank. For the first release, allow the policy to publish new package IDs.
+1. On nuget.org, sign in as the publisher and confirm permission to publish all six [package IDs](../README.md#nuget-packages).
+2. Check the [Trusted Publishing policy](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) for owner `Htkym`, repository `zenvalidation` and workflow file `publish-nuget.yml`. Leave the environment blank. For 0.2.0, the scope must allow the new ID `ZenValidation.Zendiator.PubSub` as well as updates to the existing five IDs.
 3. In GitHub, set the Actions repository variable `NUGET_USER` to that account's nuget.org username. Use the profile name shown on nuget.org.
 4. Check the policy status and validity window before the first publish. The workflow uses GitHub OIDC and a short-lived key.
 
@@ -38,8 +38,8 @@ They run the documentation examples, web tests and both Native AOT samples on .N
 
 1. Set `Version` in [Directory.Build.props](../Directory.Build.props) and review the package READMEs and public dependencies.
 2. Merge the approved release changes. Wait for the `push` run of `ci.yml` on that exact `main` commit.
-3. Confirm the run has a `nuget-<commit>-<attempt>` artifact containing five `.nupkg` files, five `.snupkg` files and `SHA256SUMS`. If it expired, rerun the original `main` CI run before tagging.
-4. Create and push a new tag named `v` followed by the version on that commit. For version `0.1.1` the tag is `v0.1.1`.
+3. Confirm the run has a `nuget-<commit>-<attempt>` artifact containing six `.nupkg` files, six `.snupkg` files and `SHA256SUMS`. If it expired, rerun the original `main` CI run before tagging.
+4. Create and push a new tag named `v` followed by the version on that commit. For version `0.2.0` the tag is `v0.2.0`.
 5. Check the publish run and verify each version on nuget.org. Restore from the public feed with a fresh package cache to test discovery.
 
 The tag must still resolve to the current `main` commit. The latest push CI for that commit must have succeeded.

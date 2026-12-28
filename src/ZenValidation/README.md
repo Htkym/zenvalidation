@@ -2,6 +2,7 @@
 
 ZenValidation is a source-generated C# validation library with a fluent API for DTOs, nested objects and collections.
 NuGet selects the matching `net10.0` or `net11.0` assembly. This package includes the Roslyn generator and references ZenValidation.Abstractions. Use C# 14 or later.
+The example runs without dependency injection, a web framework or a mediator.
 
 ## Validate an order
 
@@ -35,6 +36,8 @@ Inspect `obj/ZenValidationPlan.md` to see which properties each rule reads.
 
 Use `services.AddZenValidation()` to register injectable validators in the declaring assembly.
 Asynchronous rules use `IAsyncValidator<T>`. The core supports Native AOT.
+
+Keep validators in your model's project or a separate class library. Add [request validation](https://github.com/Htkym/zenvalidation/blob/main/docs/zendiator.md) or [topic validation](https://github.com/Htkym/zenvalidation/blob/main/docs/pubsub.md) to the application that dispatches messages.
 
 [Getting started](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md) · [Rule reference](https://github.com/Htkym/zenvalidation/blob/main/docs/rules.md) · [FluentValidation migration](https://github.com/Htkym/zenvalidation/blob/main/docs/migrating-from-fluentvalidation.md) · [Benchmarks](https://github.com/Htkym/zenvalidation/blob/main/docs/benchmarks-0.1.1.md)
 

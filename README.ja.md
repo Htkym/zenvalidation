@@ -1,4 +1,4 @@
-# ZenValidation 0.1.1 日本語ガイド
+# ZenValidation 0.2.0 日本語ガイド
 
 [English](README.md) · [導入手順](docs/getting-started.md) · [FluentValidation からの移行](docs/migrating-from-fluentvalidation.md) · [性能比較](#性能比較) · [ドキュメント索引](llms.txt)
 
@@ -6,19 +6,22 @@ ZenValidation は .NET 10 / .NET 11 向けの C# 入力検証ライブラリで�
 
 Roslyn の増分ソースジェネレーターが、ビルド時に `DefineRules` を C# の条件式に変換します。最初のエラーは検証結果の構造体に保持します。[測定したケース](docs/benchmarks-0.1.1.md)では、ウォームアップ後の正常入力とエラー 1 件の割り当ては **0 B** でした。`Lines[2].UnitPrice` のように添字を含むエラーも対象です。
 
-単独で利用できるほか、[ASP.NET Core Minimal API と Blazor](docs/blazor-aspnetcore.md)、[Zendiator](docs/zendiator.md) とも連携できます。
+単独で使う場合は `ZenValidation` だけを追加してください。メディエーター、Web フレームワーク、DI コンテナーを用意せずに、生成されたバリデーターを直接呼び出せます。
+連携が必要なアプリにだけ、[Minimal API と Blazor](docs/blazor-aspnetcore.md)、[Zendiator の要求・通知](docs/zendiator.md)、[動的なトピック](docs/pubsub.md) 用のパッケージを追加します。
 
 ## インストール
 
 C# 14 以降を使用します。バリデーターを定義するプロジェクトに `ZenValidation` を追加してください。ソースジェネレーターも同梱しています。
 
-全 5 パッケージに `net10.0` と `net11.0` 用の DLL が含まれます。以下の例では .NET 11 を使います。.NET 10 で試す場合は `-f net11.0` を `-f net10.0` に変更してください。
+全 6 パッケージに `net10.0` と `net11.0` 用の DLL が含まれます。以下の例では .NET 11 を使います。.NET 10 で試す場合は `-f net11.0` を `-f net10.0` に変更してください。
 
 ```sh
 dotnet new console -n Orders -f net11.0
 cd Orders
-dotnet add package ZenValidation --version 0.1.1
+dotnet add package ZenValidation
 ```
+
+このコマンドで公開済みの最新安定版が入ります。手元のソースを試す場合は[ローカルの NuGet フィードを作成](docs/getting-started.md#build-a-local-nuget-feed)してください。
 
 ## 注文明細の入力を検証する
 
@@ -73,11 +76,22 @@ public sealed partial class OrderValidator : Validator<Order>
 | [ZenValidation.Abstractions](src/ZenValidation.Abstractions/README.md) | DI に依存せずに検証結果やインターフェイスを共有するライブラリ |
 | [ZenValidation.AspNetCore](src/ZenValidation.AspNetCore/README.md) | Minimal API のエンドポイントフィルター、HTTP 400 応答、OpenAPI スキーマ |
 | [ZenValidation.Blazor](src/ZenValidation.Blazor/README.md) | `EditForm` と `EditContext` の差分検証、非同期規則の適用 |
-| [ZenValidation.Zendiator](src/ZenValidation.Zendiator/README.md) | CQRS の要求検証、応答 Union、ルート診断 |
+| [ZenValidation.Zendiator](docs/zendiator.md) | Zendiator 2.1 の要求、静的な通知、ストリーム、応答 Union、ルート診断 |
+| [ZenValidation.Zendiator.PubSub](docs/pubsub.md) | キー付きトピックを含む動的な Pub/Sub で、配信前にメッセージを 1 回検証 |
 
-初期状態では Zendiator 2.0.0 を参照します。動的 Pub/Sub を使う場合は[開発版 2.1 の準備手順](docs/zendiator.md#build-against-a-local-zendiator-snapshot)をご覧ください。
+## Zendiator 2.1 と連携する
+
+[共通の検証規則を定義するプロジェクト](docs/zendiator.md#reuse-a-standalone-validator)では `ZenValidation` だけを参照します。アプリ側では、使う機能に応じてパッケージを選びます。どちらを選んでも `ZenValidation` が一緒に入ります。
+
+- **要求や静的な通知を検証する場合**は `ZenValidation.Zendiator` を追加し、`AddZenValidation()` と `AddZendiator()` を呼びます。マーカーインターフェイスでルールを適用するには `AddZendiator(c => c.AddModule<ZenValidationModule>())` を使います。
+- **動的なトピックだけを使う場合**は `ZenValidation.Zendiator.PubSub` を追加し、`AddZendiatorPubSub()` でトピックを登録します。`TryPublish` や `PublishValidatedAsync` にバリデーターを渡せます。`Zendiator.PubSub` の依存関係で Zendiator 本体も入りますが、`ZenValidation.Zendiator` の追加や `AddZendiator()` の呼び出しは不要です。
+- **両方を使う場合**は 2 つのパッケージを追加します。`UsePubSub()` で静的な通知を転送する場合、最初のハンドラーより前に検証するには通知に `[ValidateOrThrow]` を付けます。同じ入力をトピック側で再検証する必要はありません。
+
+Zendiator 2.0 を使い続けるアプリでは `ZenValidation.Zendiator` 0.1.1 を使用してください。移行時は[更新手順](docs/zendiator.md#upgrade-from-zenvalidation-011)をご覧ください。
 
 ## 性能比較
+
+0.2.0 の要求検証とトピック配信の測定値は [Zendiator 2.1.0 との連携ベンチマーク](docs/benchmarks-0.2.0.md)に掲載しています。以下は 0.1.1 の単独利用時の比較です。
 
 7 実装で合否、エラー数、対象のプロパティパスが一致することを確認しました。[0.1.1 の全エラー取得の比較](docs/benchmarks-0.1.1.md)では、.NET 10 と .NET 11 の合計 108 比較すべてで、ZenValidation の実行時間が平均値と中央値の両方で最短でした。メモリ割り当ても全比較で最小または同率最小でした。
 

@@ -31,16 +31,19 @@ suites = ["Flat/0", "Flat/1", "Flat/3", "Complex3/0", "Complex3/1", "Complex3/4"
 measurements = root / "docs/measurements/0.1.1"
 
 
+def add_launch(times, row, case):
+    if int(row["samples"]) != 8 or int(row["launch"]) != len(times) // 8 + 1:
+        raise SystemExit(f"Unexpected sample set: {case}")
+    times.extend(Decimal(row[f"ns_{i}"]) for i in range(1, 9))
+
+
 def read_comparisons(runtime):
     pairs = defaultdict(list)
     allocations = defaultdict(list)
     with (measurements / f"{runtime}.tsv").open(encoding="utf-8") as data:
         for row in csv.DictReader(data, delimiter="\t"):
             suite, method, peer = row["suite"], row["method"], row["peer"]
-            times = pairs[suite, method, peer]
-            if int(row["samples"]) != 8 or int(row["launch"]) != len(times) // 8 + 1:
-                raise SystemExit(f"Unexpected sample set: {runtime} {suite} {method} vs {peer}")
-            times.extend(Decimal(row[f"ns_{i}"]) for i in range(1, 9))
+            add_launch(pairs[suite, method, peer], row, f"{runtime} {suite} {method} vs {peer}")
             size = Decimal(row["B/op"])
             if size and (suite.endswith("/Decision") or method == "ZenValidation.Tokens"):
                 raise SystemExit(f"Expected zero allocation: {runtime} {suite} {method}")
@@ -84,4 +87,30 @@ for doc in readmes:
     if rows != expected:
         raise SystemExit(f"Benchmark table differs from the .NET 11 measurements in {doc}")
 
-print(f"Verified {len(docs)} documents and both {len(suites)} x {len(methods)} benchmark tables.")
+integration = defaultdict(list)
+with (root / "docs/measurements/0.2.0/zendiator.tsv").open(encoding="utf-8") as data:
+    for row in csv.DictReader(data, delimiter="\t"):
+        key = row["runtime"], row["suite"], row["method"]
+        add_launch(integration[key], row, key)
+        if Decimal(row["B/op"]):
+            raise SystemExit(f"Expected zero allocation: {key}")
+
+
+def integration_cell(runtime, suite, method):
+    times = sorted(integration[runtime, suite, method])
+    if len(times) != 32:
+        raise SystemExit(f"Expected 32 samples: {runtime} {suite} {method}")
+    return f"{median(times):.2f} ({median(times[16:]) - median(times[:16]):.2f})"
+
+
+runtimes = ["net10.0", "net11.0"]
+expected = [[integration_cell(tf, suite, "Inline") for tf in runtimes] for suite in ("Send/Accepted", "Send/Rejected")]
+expected.append(["—", integration_cell("net11.0", "Send/Rejected", "Reference")])
+for count in (0, 1, 8, 32):
+    expected.append([integration_cell(tf, f"Topic/{count}", mode) for tf in runtimes for mode in ("PerSubscriber", "Once")])
+report = (root / "docs/benchmarks-0.2.0.md").read_text(encoding="utf-8")
+rows = [line.removesuffix(" |").split(" | ")[1:] for line in report.splitlines() if line.startswith("| ") and "(" in line]
+if rows != expected:
+    raise SystemExit("Zendiator tables differ from the 0.2.0 integration measurements")
+
+print(f"Verified {len(docs)} documents, both README benchmark tables and the Zendiator tables.")

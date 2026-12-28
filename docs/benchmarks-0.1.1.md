@@ -24,7 +24,7 @@ Across all 97 cases (18,304 pairs), the geometric mean of elapsed time fell by 8
 
 Validating all 20 fields through `ValidationSession<T>` took 14.60% less time on .NET 10 and 45.86% less on .NET 11. Editing the start date rechecked the start and end dates. That operation took 6.24% and 6.31% less time respectively, including the session update. Both operations allocated 0 B. The session now stores one generation for the whole form and checks per-field generations when work finishes out of order.
 
-The wider comparison includes 14 small increases, from 0.05% to 1.16%. The largest was `ValidateFirst` for 32 lines with four errors on .NET 10. The comparison used the public Zendiator 2.0.0 package, which excludes the [development-only dynamic topic benchmarks](zendiator.md#build-against-a-local-zendiator-snapshot).
+The wider comparison includes 14 small increases, from 0.05% to 1.16%. The largest was `ValidateFirst` for 32 lines with four errors on .NET 10. This comparison used Zendiator 2.0.0 and excluded dynamic topics. See the [Zendiator 2.1.0 measurements](benchmarks-0.2.0.md) for topic delivery.
 
 ## How the package comparison ran
 

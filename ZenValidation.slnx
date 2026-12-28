@@ -12,6 +12,7 @@
     <Project Path="src/ZenValidation.Blazor/ZenValidation.Blazor.csproj" />
     <Project Path="src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" />
     <Project Path="src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" />
+    <Project Path="src/ZenValidation.Zendiator.PubSub/ZenValidation.Zendiator.PubSub.csproj" />
     <Project Path="src/ZenValidation.Zendiator/ZenValidation.Zendiator.csproj" />
     <Project Path="src/ZenValidation/ZenValidation.csproj" />
   </Folder>

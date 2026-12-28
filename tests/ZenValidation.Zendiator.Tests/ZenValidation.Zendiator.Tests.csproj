@@ -7,10 +7,10 @@
     <UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
   </PropertyGroup>
-  <Import Project="../../build/Zendiator.props" />
-  <Import Project="../../src/ZenValidation.Zendiator/buildTransitive/ZenValidation.Zendiator.props" Condition="'$(ZendiatorVersion)' != '2.0.0'" />
+  <Import Project="../../src/ZenValidation.Zendiator/buildTransitive/ZenValidation.Zendiator.props" />
   <ItemGroup>
     <ProjectReference Include="../../src/ZenValidation.Zendiator/ZenValidation.Zendiator.csproj" />
+    <ProjectReference Include="../../src/ZenValidation.Zendiator.PubSub/ZenValidation.Zendiator.PubSub.csproj" />
     <ProjectReference Include="../../src/ZenValidation.Zendiator.Analyzer/ZenValidation.Zendiator.Analyzer.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     <ProjectReference Include="../../src/ZenValidation.SourceGenerator/ZenValidation.SourceGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
@@ -18,8 +18,8 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
   </ItemGroup>
-  <ItemGroup Condition="'$(ZendiatorVersion)' != '2.0.0' and '$(TargetFramework)' == 'net11.0'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net11.0'">
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Zendiator.AspNetCore" Version="$(ZendiatorVersion)" />
+    <PackageReference Include="Zendiator.AspNetCore" Version="2.1.0" />
   </ItemGroup>
 </Project>

@@ -1,7 +1,8 @@
 # ZenValidation.Zendiator
 
 Validate CQRS requests, notifications and streams before Zendiator handlers run.
-The package supplies validation middleware and a Roslyn route analyzer for .NET 10 and .NET 11.
+The package supplies middleware, a registration module and a Roslyn route analyzer for .NET 10 and .NET 11.
+It references ZenValidation and Zendiator 2.1.0. For standalone validation, install [ZenValidation](https://github.com/Htkym/zenvalidation/blob/main/src/ZenValidation/README.md) alone.
 
 ## Choose the failure contract
 
@@ -17,8 +18,11 @@ services.AddZenValidation();
 services.AddZendiator();
 ```
 
+For marker interfaces, use `services.AddZendiator(c => c.AddModule<ZenValidationModule>())` in place of the second call.
 Use `IZendiator` when calling `SendAll` or `SendAllAsync` across assemblies.
-The standard package targets Zendiator 2.0.0. Dynamic Pub/Sub requires a separate build against 2.1.
+`ValidationFailed` implements `IValidationErrors` for HTTP 400 responses from Zendiator.AspNetCore.
+
+Static notifications work with this package. For dynamic subscriptions, add [ZenValidation.Zendiator.PubSub](https://github.com/Htkym/zenvalidation/blob/main/docs/pubsub.md).
 
 [Request example and route configuration](https://github.com/Htkym/zenvalidation/blob/main/docs/zendiator.md) · [Compiler diagnostics](https://github.com/Htkym/zenvalidation/blob/main/docs/diagnostics.md)
 
