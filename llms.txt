@@ -14,7 +14,7 @@ ZenValidation 0.2.0 targets net10.0 and net11.0 in all six runtime packages. Use
 ## Validation APIs
 
 - [Rule reference](docs/rules.md) covers null handling, comparisons, When, RuleSet, CascadeMode, MustAsync and ValidationSession.
-- [Blazor and ASP.NET Core](docs/blazor-aspnetcore.md) explains ZenEditContextValidator, EditForm, WithZenValidation, HTTP 400 and OpenAPI.
+- [Blazor and ASP.NET Core](docs/blazor-aspnetcore.md) covers ZenValidation.Blazor for EditForm and ZenEditContextValidator, and ZenValidation.AspNetCore for WithZenValidation, HTTP 400 and OpenAPI.
 - [Zendiator 2.1.0 requests](docs/zendiator.md) use ZenValidation.Zendiator for ValidateInline, Validated<T>, ValidationFailed, IValidationErrors, SendAll, static notifications, cascaded messages and ZenValidationModule.
 - [Reuse a standalone validator](docs/zendiator.md#reuse-a-standalone-validator) shows how SetValidator keeps the domain project independent of Zendiator.
 - [Dynamic Pub/Sub](docs/pubsub.md) uses ZenValidation.Zendiator.PubSub for TryPublish, PublishValidatedAsync, AddValidatedTopic and keyed topics. A mediator registration is optional.
