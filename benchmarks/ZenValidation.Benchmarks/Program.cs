@@ -36,14 +36,12 @@ internal static class Scenarios
         new AsyncBenchmarks().Add(measurements);
         using var routes = new ZendiatorEndToEndBenchmarks();
         routes.Add(measurements);
-#if ZENDIATOR_21
         using var none = new TopicBenchmarks { Subscribers = 0 };
         using var one = new TopicBenchmarks { Subscribers = 1 };
         using var eight = new TopicBenchmarks { Subscribers = 8 };
         using var many = new TopicBenchmarks { Subscribers = 32 };
         foreach (var topic in new[] { none, one, eight, many })
             topic.Add(measurements);
-#endif
 
         foreach (var item in measurements)
             item.Validate();

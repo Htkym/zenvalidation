@@ -1,4 +1,4 @@
-# ZenValidation 0.1.1 for .NET 10 and .NET 11
+# ZenValidation 0.2.0 for .NET 10 and .NET 11
 
 [日本語](README.ja.md) · [Getting started](docs/getting-started.md) · [Migrating from FluentValidation](docs/migrating-from-fluentvalidation.md) · [Benchmarks](#net-validation-benchmarks) · [Documentation index](llms.txt)
 
@@ -6,19 +6,22 @@ ZenValidation is a source-generated C# validation library for .NET 10 and .NET 1
 
 A Roslyn incremental source generator turns `DefineRules` into ordinary C# checks. A result stores the first error inline. In the [measured workloads](docs/benchmarks-0.1.1.md), valid inputs and one failure allocated **0 B** after warmup, including failures at an indexed path such as `Lines[2].UnitPrice`.
 
-Use the core on its own, or integrate it with [ASP.NET Core Minimal APIs and Blazor](docs/blazor-aspnetcore.md) or [Zendiator](docs/zendiator.md).
+For standalone validation, install only `ZenValidation`. You can call generated validators directly without a mediator, a web framework or a DI container.
+Add an integration in the application that handles [HTTP or forms](docs/blazor-aspnetcore.md), [Zendiator requests](docs/zendiator.md) or [dynamic topics](docs/pubsub.md).
 
 ## Install
 
 Use C# 14 or later. Add `ZenValidation` to the project that declares validators. The package includes the source generator.
 
-All five packages include `net10.0` and `net11.0` assemblies. The example uses .NET 11. For .NET 10, change `-f net11.0` to `-f net10.0`.
+All six packages include `net10.0` and `net11.0` assemblies. The example uses .NET 11. For .NET 10, change `-f net11.0` to `-f net10.0`.
 
 ```sh
 dotnet new console -n Orders -f net11.0
 cd Orders
-dotnet add package ZenValidation --version 0.1.1
+dotnet add package ZenValidation
 ```
+
+These commands install the latest stable package. To try this checkout, [build a local NuGet feed](docs/getting-started.md#build-a-local-nuget-feed).
 
 ## Validate a collection in C#
 
@@ -73,11 +76,15 @@ Inspect `obj/ZenValidationPlan.md` to see which fields each rule reads. The [dia
 | [ZenValidation.Abstractions](src/ZenValidation.Abstractions/README.md) | Shared contracts that consume validation results without a runtime dependency on DI |
 | [ZenValidation.AspNetCore](src/ZenValidation.AspNetCore/README.md) | Minimal API endpoint filters, HTTP 400 validation problems and OpenAPI schemas |
 | [ZenValidation.Blazor](src/ZenValidation.Blazor/README.md) | Interactive `EditForm` and `EditContext` validation with asynchronous rules |
-| [ZenValidation.Zendiator](src/ZenValidation.Zendiator/README.md) | CQRS request validation, response unions and route diagnostics |
+| [ZenValidation.Zendiator](docs/zendiator.md) | Zendiator 2.1 requests, static notifications, streams, response unions and route diagnostics |
+| [ZenValidation.Zendiator.PubSub](docs/pubsub.md) | Validate once before publishing to dynamic topics, including keyed topics |
 
-A clean build uses Zendiator 2.0.0. Dynamic Pub/Sub requires the [separate 2.1 development build](docs/zendiator.md#build-against-a-local-zendiator-snapshot).
+Each integration brings in the core. Choose either Zendiator adapter independently, or install both to validate routes and topics in one app.
+[Reuse standalone validators](docs/zendiator.md#reuse-a-standalone-validator) from a project that references only `ZenValidation`. See [upgrading from 0.1.1](docs/zendiator.md#upgrade-from-zenvalidation-011).
 
 ## .NET validation benchmarks
+
+See [ZenValidation 0.2.0 with Zendiator 2.1.0](docs/benchmarks-0.2.0.md) for request latency and dynamic topic delivery. The table below covers standalone validation in 0.1.1.
 
 All seven implementations agreed on validity, error counts and property paths for full validation. In the [0.1.1 comparison](docs/benchmarks-0.1.1.md), ZenValidation had the lowest aggregate mean and median time in all 108 paired comparisons on .NET 10 and .NET 11. It allocated the fewest bytes or tied for fewest in every comparison.
 

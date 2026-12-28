@@ -1,4 +1,4 @@
-#if NET11_0_OR_GREATER && ZENDIATOR_21
+#if NET11_0_OR_GREATER
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

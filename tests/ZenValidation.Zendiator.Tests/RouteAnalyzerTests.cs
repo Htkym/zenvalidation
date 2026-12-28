@@ -3,6 +3,8 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Xunit;
 using ZenValidation.Zendiator.Analyzer;
+using ZenValidation.Zendiator.PubSub;
+using global::Zendiator.PubSub;
 
 namespace ZenValidation.Zendiator.Tests;
 
@@ -11,7 +13,7 @@ public sealed class RouteAnalyzerTests
     private static readonly MetadataReference[] References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Where(p => Path.GetFileNameWithoutExtension(p) is
             "System.Private.CoreLib" or "System.Runtime" or "System.Threading" or "System.Threading.Tasks" or
-            "Microsoft.Extensions.DependencyInjection.Abstractions" or "ZenValidation.Abstractions" or "ZenValidation.Zendiator" or "Zendiator.Abstractions" or "Zendiator" or "Zendiator.PubSub")
+            "Microsoft.Extensions.DependencyInjection.Abstractions" or "ZenValidation.Abstractions" or "ZenValidation.Zendiator" or "Zendiator.Abstractions" or "Zendiator")
         .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
 
     private static CSharpCompilation Compile(string assembly, string source, params MetadataReference[] references)
@@ -126,7 +128,6 @@ public sealed class RouteAnalyzerTests
         Assert.Empty(await Audit(Compile("Host", handler, contracts, validators)));
     }
 
-#if ZENDIATOR_21
     [Fact]
     public async Task Detects_sync_publication_and_duplicate_bridged_topics()
     {
@@ -149,10 +150,10 @@ public sealed class RouteAnalyzerTests
                 protected override void DefineRules(RuleBuilder<Notice> r) =>
                     r.For(x => x.Id).MustAsync((_, n, ct) => new ValueTask<bool>(n > 0));
             }
-            """));
+            """, MetadataReference.CreateFromFile(typeof(ISyncPublisher<>).Assembly.Location),
+            MetadataReference.CreateFromFile(typeof(ZenPubSubPublisherExtensions).Assembly.Location)));
         Assert.Equal(["ZVAL2003", "ZVAL2006"], diagnostics.Select(d => d.Id));
     }
-#endif
 
     [Fact]
     public async Task Flags_only_the_ZenValidation_endpoint_extension_on_an_already_validated_message()

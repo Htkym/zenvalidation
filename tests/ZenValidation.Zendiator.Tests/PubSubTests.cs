@@ -1,4 +1,3 @@
-#if ZENDIATOR_21
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using global::Zendiator;
@@ -147,4 +146,3 @@ public sealed class PubSubTests : IDisposable
         Assert.Equal(1, _calls.Checks);
     }
 }
-#endif

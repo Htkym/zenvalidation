@@ -155,7 +155,7 @@ The [incremental generator test](../tests/ZenValidation.Generator.Tests/Generato
 
 ## Reproduce
 
-Run from the repository root. For topics, first [prepare the local 2.1 packages](zendiator.md#build-against-a-local-zendiator-snapshot). A clean build with the published Zendiator 2.0.0 omits the dynamic topic cases.
+Run from the repository root. The current checkout includes topic benchmarks with [Zendiator 2.1.0](benchmarks-0.2.0.md). The 0.1.0 results above used the earlier development snapshot.
 
 ```powershell
 dotnet build ZenValidation.slnx -c Release

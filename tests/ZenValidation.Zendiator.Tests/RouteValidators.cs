@@ -97,7 +97,6 @@ public sealed partial class SaveAsyncValidator(Calls calls) : Validator<SaveAsyn
         rules.For(x => x.Number).MustAsync((_, n, token) => calls.CheckAsync(n, token));
 }
 
-#if ZENDIATOR_21
 [ZenValidator]
 public sealed partial class AutoSaveValidator(Calls calls) : Validator<AutoSave>
 {
@@ -105,9 +104,7 @@ public sealed partial class AutoSaveValidator(Calls calls) : Validator<AutoSave>
         rules.For(x => x.Number).Must(n => calls.Check(n));
 }
 #endif
-#endif
 
-#if ZENDIATOR_21
 [ZenValidator]
 public sealed partial class AutoGuardValidator(Calls calls) : Validator<AutoGuard>
 {
@@ -138,4 +135,3 @@ public sealed partial class DynamicKeyValidator(Calls calls) : KeyedValidator<in
     protected override void DefineRules(KeyedRuleBuilder<int, Dynamic> rules) =>
         rules.MustMatch((key, x) => calls.Check(key == x.Number ? x.Number : 0)).WithErrorCode("KeyMismatch");
 }
-#endif

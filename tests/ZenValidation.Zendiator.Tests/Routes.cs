@@ -70,9 +70,7 @@ public sealed class StreamHandler(Calls calls) : IStreamHandler<Rows, int>
 public sealed record Accepted(int Number);
 public union Receipt(Accepted, ValidationFailed);
 
-#if ZENDIATOR_21
 [MapPost("/orders")]
-#endif
 [Validate]
 public sealed record Save(int Number) : ISyncRequest<Receipt>, IValidated
 {
@@ -88,16 +86,13 @@ public sealed record SaveAsync(int Number) : IRequest<Receipt>
         new(new Receipt(new Accepted(calls.Handle(request.Number))));
 }
 
-#if ZENDIATOR_21
 public sealed record AutoSave(int Number) : ISyncRequest<Receipt>, IValidated
 {
     [Handler]
     public static Receipt Handle(AutoSave request, Calls calls) => new Accepted(calls.Handle(request.Number));
 }
 #endif
-#endif
 
-#if ZENDIATOR_21
 public sealed record AutoGuard(int Number) : ISyncRequest<int>, IValidatedOrThrow
 {
     [Handler]
@@ -111,7 +106,6 @@ public sealed record Enqueue(int Number) : ISyncRequest<Cascaded<int, VoidReques
 }
 
 public sealed record Dynamic(int Number) : INotification;
-#endif
 
 public sealed class BatchRoutes;
 

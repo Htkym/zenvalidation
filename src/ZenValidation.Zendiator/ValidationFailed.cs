@@ -2,10 +2,7 @@ using global::Zendiator;
 
 namespace ZenValidation.Zendiator;
 
-public sealed class ValidationFailed(ValidationResult result)
-#if ZENDIATOR_21
-    : IValidationErrors
-#endif
+public sealed class ValidationFailed(ValidationResult result) : IValidationErrors
 {
     private IReadOnlyDictionary<string, string[]>? _cachedErrors;
 

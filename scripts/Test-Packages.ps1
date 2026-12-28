@@ -37,11 +37,11 @@ $escapedFeed = [Security.SecurityElement]::Escape($feed)
 '@ | Set-Content "$work/Directory.Build.props"
 "<Project />" | Set-Content "$work/Directory.Build.targets"
 
-function Test-Example([string]$Package, [string]$Document, [string]$Expected) {
+function Test-Example([string]$Package, [string]$Document, [string]$Expected, [string[]]$ExcludedPackages) {
     $app = (New-Item -ItemType Directory -Path "$work/$Package" -Force).FullName
     $code = [regex]::Match((Get-Content "$root/$Document" -Raw), '(?s)```csharp\r?\n(.*?)```').Groups[1].Value
     $code | Set-Content "$app/Program.cs"
-    $di = if ($Package -eq "ZenValidation.Zendiator") {
+    $di = if ($Package -in "ZenValidation.Zendiator", "ZenValidation.Zendiator.PubSub") {
         @'
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.0" Condition="'$(TargetFramework)' == 'net10.0'" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" Condition="'$(TargetFramework)' == 'net11.0'" />
@@ -64,6 +64,11 @@ $di
         if (!($result -match $Expected)) { throw "$Package on $tfm returned $result" }
         Write-Host "$Package on $tfm passed"
     }
+    $libraries = (Get-Content "$app/obj/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable).libraries.Keys
+    foreach ($excluded in $ExcludedPackages) {
+        $unexpected = $libraries -like "$excluded/*"
+        if ($unexpected) { throw "$Package restored an unrelated package: $unexpected" }
+    }
     if (!(Test-Path "$app/obj/ZenValidationPlan.md")) { throw "Missing validation plan for $Package" }
 }
 
@@ -85,10 +90,11 @@ function Copy-PackageConsumer([string]$Source, [string[]]$Packages) {
     $project.Save("$app/$name.csproj")
 }
 
-Test-Example ZenValidation README.md '^Lines\[1\]\.Quantity POSITIVE$'
-Test-Example ZenValidation.Zendiator docs/zendiator.md 'Quantity.*greater than'
+Test-Example ZenValidation README.md '^Lines\[1\]\.Quantity POSITIVE$' 'Zendiator*','ZenValidation.Zendiator*'
+Test-Example ZenValidation.Zendiator docs/zendiator.md 'Quantity.*greater than' 'Zendiator.PubSub','ZenValidation.Zendiator.PubSub'
+Test-Example ZenValidation.Zendiator.PubSub docs/pubsub.md '^Delivered 3, rejected 1$' 'ZenValidation.Zendiator'
 Copy-PackageConsumer tests/ZenValidation.Web.Tests ZenValidation.Blazor,ZenValidation.AspNetCore
 dotnet test --project "$work/ZenValidation.Web.Tests/ZenValidation.Web.Tests.csproj" -c Release
 Copy-PackageConsumer samples/ZenValidation.AotSmoke ZenValidation
-Copy-PackageConsumer samples/ZenValidation.Zendiator.AotSmoke ZenValidation.Zendiator
+Copy-PackageConsumer samples/ZenValidation.Zendiator.AotSmoke ZenValidation.Zendiator,ZenValidation.Zendiator.PubSub
 & "$PSScriptRoot/Test-NativeAot.ps1" -RuntimeIdentifier $RuntimeIdentifier -SamplesPath $work

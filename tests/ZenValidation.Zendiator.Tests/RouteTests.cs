@@ -1,10 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using global::Zendiator;
-#if ZENDIATOR_21
 using ZenValidation.Zendiator.PubSub;
 using global::Zendiator.PubSub;
-#endif
 
 namespace ZenValidation.Zendiator.Tests;
 
@@ -21,7 +19,6 @@ public sealed class RouteTests : IDisposable
     internal static void Register(IServiceCollection services, Calls calls)
     {
         services.AddSingleton(calls).AddZenValidation();
-#if ZENDIATOR_21
         services.AddZendiator(c =>
         {
             c.AddModule<ZenValidationModule>();
@@ -29,9 +26,6 @@ public sealed class RouteTests : IDisposable
             c.UsePubSub();
         });
         services.AddValidatedTopic<Dynamic>();
-#else
-        services.AddZendiator();
-#endif
     }
 
     public RouteTests()
@@ -270,7 +264,6 @@ public sealed class RouteTests : IDisposable
     }
 #endif
 
-#if ZENDIATOR_21
     [Fact]
     public async Task Bridge_uses_the_decorated_publisher_for_sync_and_async_routes()
     {
@@ -299,5 +292,4 @@ public sealed class RouteTests : IDisposable
         Assert.Equal((6, 3), (_calls.Checks, _calls.Handles));
 #endif
     }
-#endif
 }

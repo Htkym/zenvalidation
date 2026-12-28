@@ -1,7 +1,7 @@
 # Get started with ZenValidation in a C# console app
 
 Use the [install commands](../README.md#install) to create a .NET 10 or .NET 11 console app, then go to [the example](#validate-an-order).
-ZenValidation 0.1.1 ships separate assemblies for both target frameworks.
+Choose `ZenValidation` for a standalone project. No mediator registration or DI container is required.
 
 ## Build a local NuGet feed
 
@@ -13,9 +13,13 @@ dotnet pack src/ZenValidation.Abstractions -c Release -o artifacts/packages
 dotnet pack src/ZenValidation -c Release -o artifacts/packages
 $feed = (Resolve-Path artifacts/packages).Path
 dotnet new console -n Orders -f net10.0 -o .local/Orders --no-restore
-dotnet add .local/Orders package ZenValidation --version 0.1.1 --no-restore
+dotnet add .local/Orders package ZenValidation --version 0.2.0 --no-restore
 dotnet restore .local/Orders "-p:RestoreAdditionalProjectSources=$feed"
 ```
+
+To try an adapter from this checkout, pack the corresponding project into the same feed.
+For example, run `dotnet pack src/ZenValidation.Zendiator.PubSub -c Release -o artifacts/packages` for dynamic topics.
+Use that package ID in the application project and restore with the same `RestoreAdditionalProjectSources` argument.
 
 ## Validate an order
 
@@ -87,10 +91,25 @@ A validator with constructor parameters has instance methods. The generated fact
 Keep shared validators stateless. Register dependencies before building the provider.
 Use one default validator per model and mode. An existing DI registration wins.
 
+## Add an integration to an existing application
+
+Keep domain models and validators in a library that references `ZenValidation`.
+Choose the package for the application that calls the validator.
+
+| Application | Package and example |
+| --- | --- |
+| Console app or worker that calls a validator directly | [ZenValidation](#validate-an-order) |
+| Request handlers, static notifications or streams | [ZenValidation.Zendiator](zendiator.md#reuse-a-standalone-validator) |
+| Dynamic topic publishers and subscribers | [ZenValidation.Zendiator.PubSub](pubsub.md) |
+| Minimal APIs or Blazor forms | [ZenValidation.AspNetCore or ZenValidation.Blazor](blazor-aspnetcore.md) |
+
+The Zendiator adapters use the published 2.1.0 packages. Each works independently.
+Use both for [forwarded notifications](pubsub.md#forward-mediator-notifications) that need both validation APIs.
+
 ## Run native binaries
 
 Install a native linker and the .NET Native AOT prerequisites for the target platform.
 Use `pwsh -NoProfile -File scripts/Test-NativeAot.ps1` on Windows x64.
 On Linux x64 pass `-RuntimeIdentifier linux-x64`.
 The script publishes the standalone and Zendiator examples for both `net10.0` and `net11.0`, then verifies checksums and per-thread allocations.
-The integration executable includes dynamic topics when you [prepare the 2.1 feed](zendiator.md) first.
+The integration executable exercises both `Send` and dynamic topic delivery. Its output includes `Zendiator.PubSub delivered=70000`.
