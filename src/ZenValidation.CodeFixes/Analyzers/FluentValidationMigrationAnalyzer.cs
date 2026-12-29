@@ -82,7 +82,7 @@ public sealed class FluentValidationMigrationAnalyzer : DiagnosticAnalyzer
         if (message.IndexOf('{') < 0)
             return true;
         while (previous.Expression is MemberAccessExpressionSyntax
-               { Name.Identifier.ValueText: "WithMessage" or "WithErrorCode", Expression: InvocationExpressionSyntax inner })
+            { Name.Identifier.ValueText: "WithMessage" or "WithErrorCode", Expression: InvocationExpressionSyntax inner })
             previous = inner;
         if (previous.Expression is not MemberAccessExpressionSyntax rule)
             return false;

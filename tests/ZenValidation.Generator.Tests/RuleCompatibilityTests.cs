@@ -33,7 +33,10 @@ public sealed partial class CustomerCheckRules(Lookup lookup) : Validator<Custom
 
 public sealed record GuardedEntry(bool Required, bool Active)
 {
-    public int Reads { get; private set; }
+    public int Reads
+    {
+        get; private set;
+    }
     public string Code
     {
         get
