@@ -6,8 +6,7 @@ namespace ZenValidation.SourceGenerator;
 
 internal sealed record ParsedValidator(string Name, ValidatorSnapshot? Definition, EquatableArray<Issue> Issues);
 
-internal sealed record ValidatorModel(string Name, string Model, string Source, string Registration, string Plan,
-    bool Async, EquatableArray<Issue> Issues);
+internal sealed record ValidatorModel(string Name, string Model, string Source, string Registration, string Plan, bool Async);
 
 [Generator(LanguageNames.CSharp)]
 public sealed class ZenValidationGenerator : IIncrementalGenerator
@@ -21,12 +20,13 @@ public sealed class ZenValidationGenerator : IIncrementalGenerator
 
         var outputs = validators.Select(static (v, _) =>
             v.Definition is { } d
-                ? new ValidatorModel(d.Name, d.Model, ValidatorEmitter.Emit(d), ValidatorEmitter.Register(d), ValidatorEmitter.Plan(d), d.Async, v.Issues)
-                : new ValidatorModel(v.Name, "", "", "", "", false, v.Issues)).WithTrackingName("ZenValidation.Emit");
+                ? new ValidatorModel(d.Name, d.Model, ValidatorEmitter.Emit(d), ValidatorEmitter.Register(d), ValidatorEmitter.Plan(d), d.Async)
+                : new ValidatorModel(v.Name, "", "", "", "", false)).WithTrackingName("ZenValidation.Emit");
+        var issues = validators.SelectMany(static (v, _) => v.Issues);
+        context.RegisterSourceOutput(issues.Combine(context.CompilationProvider), static (ctx, pair) =>
+            ctx.ReportDiagnostic(pair.Left.Diagnostic(pair.Right)));
         context.RegisterSourceOutput(outputs, static (ctx, model) =>
         {
-            foreach (var issue in model.Issues)
-                ctx.ReportDiagnostic(issue.Diagnostic());
             if (model.Source.Length != 0)
                 ctx.AddSource(model.Name + ".g.cs", model.Source);
         });
