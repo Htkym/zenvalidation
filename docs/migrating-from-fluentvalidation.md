@@ -16,6 +16,8 @@ They can also set constant error codes and messages.
 Port custom extensions, async rules, email checks, control flow and child validators by hand.
 After conversion, update callers and dependency injection registrations. Compare error codes, message text and paths before removing FluentValidation.
 
+The migration action leaves the whole constructor in place if a message needs a runtime placeholder such as `{PropertyValue}` or a token the preceding rule cannot supply.
+
 ## Move rules out of the constructor
 
 Consider this FluentValidation validator for a required name and a positive quantity.

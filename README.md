@@ -1,19 +1,20 @@
-# ZenValidation 0.2.0 for .NET 10 and .NET 11
+# ZenValidation 0.3.0 for .NET 10 and .NET 11
 
 [日本語](README.ja.md) · [Getting started](docs/getting-started.md) · [Migrating from FluentValidation](docs/migrating-from-fluentvalidation.md) · [Benchmarks](#net-validation-benchmarks) · [Documentation index](llms.txt)
 
-ZenValidation is a source-generated C# validation library for .NET 10 and .NET 11. It offers a fluent API for validating DTOs, nested objects and collections. Use it as a FluentValidation alternative when you want separate validator classes, build-time diagnostics and Native AOT support.
+Call `OrderValidator.Validate(order)` in the endpoint that accepts the order. A Roslyn generator turns your rules into typed C# checks. Standalone validation needs no DI container. The same rules work with Native AOT on .NET 10 and 11.
 
-A Roslyn incremental source generator turns `DefineRules` into ordinary C# checks. A result stores the first error inline. In the [measured workloads](docs/benchmarks-0.1.1.md), valid inputs and one failure allocated **0 B** after warmup, including failures at an indexed path such as `Lines[2].UnitPrice`.
+- **Recheck dependent fields.** If the end date depends on the start date, editing the start date revalidates both. The generated `GetAffectedMask` tracks dependencies. [ValidationSession](docs/rules.md#revalidate-a-form) keeps a late asynchronous response from replacing newer results.
+- **Publish matching OpenAPI constraints.** [ASP.NET Core](docs/blazor-aspnetcore.md) reads required fields, collection sizes and patterns from generated metadata without reflecting over validators. Pass a `[GeneratedRegex]` method to `Matches` to reuse its pattern.
+- **Catch mistakes in the editor.** A synchronous call to an asynchronous validator produces `ZVAL0006`. [Optional code fixes](docs/diagnostics.md#install-editor-fixes) can repair declarations and convert supported FluentValidation constructor rules.
 
-For standalone validation, install only `ZenValidation`. You can call generated validators directly without a mediator, a web framework or a DI container.
-Add an integration in the application that handles [HTTP or forms](docs/blazor-aspnetcore.md), [Zendiator requests](docs/zendiator.md) or [dynamic topics](docs/pubsub.md).
+The result holds its first failure inline. In the [order benchmarks](#net-validation-benchmarks), collecting the result for valid inputs or a single failure allocated **0 B** after warmup. If the result contains only warnings or informational messages, `ToDictionary()` now returns a shared empty dictionary. Formatting an indexed path or creating a nonempty dictionary still allocates.
 
 ## Install
 
 Use C# 14 or later. Add `ZenValidation` to the project that declares validators. The package includes the source generator.
 
-All six packages include `net10.0` and `net11.0` assemblies. The example uses .NET 11. For .NET 10, change `-f net11.0` to `-f net10.0`.
+All six runtime packages include `net10.0` and `net11.0` assemblies. The example uses .NET 11. For .NET 10, change `-f net11.0` to `-f net10.0`.
 
 ```sh
 dotnet new console -n Orders -f net11.0
@@ -66,7 +67,7 @@ Reading `PropertyPath` formats the index. Use `ErrorCode` to identify a failure 
 | Use dependency injection | [`services.AddZenValidation()`](docs/getting-started.md#register-validators) |
 
 See the [rule reference](docs/rules.md) for conditions, rule sets, cascade modes, child validators and custom messages.
-Inspect `obj/ZenValidationPlan.md` to see which fields each rule reads. The [diagnostic reference](docs/diagnostics.md) explains build errors and missing validation on message routes.
+Build with `-p:ZenValidationEmitPlan=true` to list the fields each rule reads in [`obj/ZenValidationPlan.md`](docs/getting-started.md#inspect-the-validation-plan). The [diagnostic reference](docs/diagnostics.md) explains build errors and missing validation on message routes.
 
 ## NuGet packages
 
@@ -76,33 +77,61 @@ Inspect `obj/ZenValidationPlan.md` to see which fields each rule reads. The [dia
 | [ZenValidation.Abstractions](src/ZenValidation.Abstractions/README.md) | Shared contracts that consume validation results without a runtime dependency on DI |
 | [ZenValidation.AspNetCore](src/ZenValidation.AspNetCore/README.md) | Minimal API endpoint filters, HTTP 400 validation problems and OpenAPI schemas |
 | [ZenValidation.Blazor](src/ZenValidation.Blazor/README.md) | Interactive `EditForm` and `EditContext` validation with asynchronous rules |
-| [ZenValidation.Zendiator](docs/zendiator.md) | Zendiator 2.1 requests, static notifications, streams, response unions and route diagnostics |
+| [ZenValidation.Zendiator](docs/zendiator.md) | Zendiator 2.2 requests, static notifications, streams, response unions and route diagnostics |
 | [ZenValidation.Zendiator.PubSub](docs/pubsub.md) | Validate once before publishing to dynamic topics, including keyed topics |
+| [ZenValidation.CodeFixes](src/ZenValidation.CodeFixes/README.md) | Optional Roslyn actions for declarations, regexes, routes and migration. Set `PrivateAssets="all"`. |
 
-Each integration brings in the core. Choose either Zendiator adapter independently, or install both to validate routes and topics in one app.
-[Reuse standalone validators](docs/zendiator.md#reuse-a-standalone-validator) from a project that references only `ZenValidation`. See [upgrading from 0.1.1](docs/zendiator.md#upgrade-from-zenvalidation-011).
+## Use Zendiator 2.2
+
+Keep [shared validators](docs/zendiator.md#reuse-a-standalone-validator) in a project that references only `ZenValidation`. Choose the adapter where messages enter the application.
+
+- **Requests and static notifications.** Install `ZenValidation.Zendiator`, call `AddZenValidation()` and `AddZendiator()`, then [select a validation attribute](docs/zendiator.md#choose-a-validation-attribute). For marker interfaces, register `AddZendiator(c => c.AddModule<ZenValidationModule>())`.
+- **Dynamic topics.** Install `ZenValidation.Zendiator.PubSub` and register topics with `AddZendiatorPubSub()`. [Validate once](docs/pubsub.md) with `TryPublish` or `PublishValidatedAsync`, regardless of the subscriber count.
+- **Both in one app.** Install both adapters. If `UsePubSub()` forwards a static notification, apply `[ValidateOrThrow]` before the first handler. You can skip a second check when the topic receives the same payload. Validate a new outbound payload before publishing it.
+
+See [how to upgrade from 0.2.0](docs/zendiator.md#upgrade-from-zenvalidation-020).
+
+## Boundaries and non-goals
+
+Use a direct condition for a single local check. Use ZenValidation when rules need reusable error paths, cross-field dependencies or consistent validation across endpoints. Keep `DefineRules` declarative. Use `When`, `RuleSet` or `ForEach` for control flow. The generator rejects unsupported statements with `ZVAL0002`.
+
+There is no runtime expression interpreter or global validator configuration. Return stable error codes and localize messages at the application boundary. Review generated OpenAPI patterns for compatibility with client regex engines.
 
 ## .NET validation benchmarks
 
-See [ZenValidation 0.2.0 with Zendiator 2.1.0](docs/benchmarks-0.2.0.md) for request latency and dynamic topic delivery. The table below covers standalone validation in 0.1.1.
+All seven implementations agreed on validity, failure counts and property paths. The tables show **mean time / median managed bytes per call**. Each implementation collects every error and the caller reads the count. The handwritten validator stores failures in a list.
 
-All seven implementations agreed on validity, error counts and property paths for full validation. In the [0.1.1 comparison](docs/benchmarks-0.1.1.md), ZenValidation had the lowest aggregate mean and median time in all 108 paired comparisons on .NET 10 and .NET 11. It allocated the fewest bytes or tied for fewest in every comparison.
+We used Release builds on Windows 11 x64 and logical processors 0–3 of an Intel Core Ultra 7 258V. Each comparison used six fresh processes, or thirty for the valid flat input. Each process ran eight alternating pairs after warmup. In these 108 comparisons, ZenValidation had the lowest mean and median latency and matched or beat each peer on allocation.
 
-The table shows **mean time / median managed bytes per call** on .NET 11.0.0, Release, Windows 11 x64, Intel Core Ultra 7 258V, four performance cores. After warmup we measured eight alternating pairs per process, with 30 launches for the valid flat order and six for each other input. Handwritten C# collects failures in a list. The caller reads the error count.
+### .NET 10.0.16
 
-| Input and failures | ZenValidation 0.1.1 | Handwritten C# | FluentValidation 12.2.0 | ValiCraft 1.0.49 | ZeroAlloc.Validation 3.2.0 | Immediate.Validations 3.10.0 | Microsoft.Extensions.Validation 11.0.1 |
+| Input and failures | ZenValidation 0.3.0 | Handwritten C# | FluentValidation 12.2.0 | ValiCraft 1.0.49 | ZeroAlloc.Validation 3.2.0 | Immediate.Validations 3.10.0 | Microsoft.Extensions.Validation 10.0.16 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Flat, valid | 6.10 ns / 0 B | 6.18 ns / 0 B | 160.17 ns / 680 B | 7.89 ns / 0 B | 7.45 ns / 0 B | 42.99 ns / 240 B | 1,126.84 ns / 1,216 B |
-| Flat, 1 error | 7.11 ns / 0 B | 21.34 ns / 120 B | 829.57 ns / 2,936 B | 58.40 ns / 272 B | 34.89 ns / 56 B | 620.31 ns / 2,072 B | 711.89 ns / 1,760 B |
-| Flat, 3 errors | 15.14 ns / 56 B | 19.79 ns / 120 B | 1,635.26 ns / 5,312 B | 90.20 ns / 488 B | 62.64 ns / 120 B | 1,311.67 ns / 3,888 B | 951.44 ns / 2,308 B |
-| 3 lines, valid | 8.53 ns / 0 B | 11.91 ns / 0 B | 1,270.58 ns / 3,608 B | 30.46 ns / 144 B | 13.26 ns / 0 B | 195.39 ns / 1,200 B | 2,088.28 ns / 6,740 B |
-| 3 lines, 1 error | 9.49 ns / 0 B | 48.66 ns / 184 B | 2,087.44 ns / 5,864 B | 110.05 ns / 480 B | 70.79 ns / 120 B | 863.58 ns / 3,224 B | 2,361.11 ns / 7,068 B |
-| 3 lines, 4 errors | 18.02 ns / 72 B | 94.51 ns / 240 B | 4,200.15 ns / 10,944 B | 227.54 ns / 1,272 B | 127.71 ns / 272 B | 2,519.94 ns / 7,792 B | 2,786.94 ns / 8,080 B |
-| 32 lines, valid | 25.15 ns / 0 B | 34.11 ns / 0 B | 11,419.04 ns / 27,912 B | 192.36 ns / 1,536 B | 53.00 ns / 0 B | 1,372.40 ns / 8,160 B | 13,591.26 ns / 45,428 B |
-| 32 lines, 1 error | 26.77 ns / 0 B | 72.14 ns / 184 B | 10,321.70 ns / 30,168 B | 262.73 ns / 1,872 B | 105.94 ns / 120 B | 2,015.02 ns / 10,184 B | 13,406.59 ns / 45,756 B |
-| 32 lines, 4 errors | 33.73 ns / 72 B | 96.34 ns / 248 B | 12,313.96 ns / 35,248 B | 383.34 ns / 2,672 B | 182.20 ns / 280 B | 3,524.16 ns / 14,760 B | 14,501.87 ns / 46,768 B |
+| Flat, valid | 4.59 ns / 0 B | 4.92 ns / 0 B | 128.40 ns / 680 B | 6.30 ns / 0 B | 5.76 ns / 0 B | 34.31 ns / 240 B | 423.78 ns / 792 B |
+| Flat, 1 error | 5.23 ns / 0 B | 15.19 ns / 120 B | 668.22 ns / 2,952 B | 45.09 ns / 272 B | 26.85 ns / 56 B | 545.57 ns / 2,080 B | 576.34 ns / 1,232 B |
+| Flat, 3 errors | 12.44 ns / 56 B | 18.08 ns / 120 B | 1,399.20 ns / 5,360 B | 70.05 ns / 488 B | 53.85 ns / 120 B | 1,137.81 ns / 3,912 B | 775.15 ns / 1,592 B |
+| 3 lines, valid | 7.49 ns / 0 B | 8.52 ns / 0 B | 1,052.56 ns / 3,608 B | 24.90 ns / 144 B | 10.75 ns / 0 B | 156.97 ns / 1,200 B | 2,016.38 ns / 4,956 B |
+| 3 lines, 1 error | 8.33 ns / 0 B | 38.27 ns / 184 B | 1,754.30 ns / 5,880 B | 83.78 ns / 480 B | 57.11 ns / 120 B | 764.70 ns / 3,232 B | 2,224.79 ns / 5,396 B |
+| 3 lines, 4 errors | 14.88 ns / 72 B | 57.78 ns / 240 B | 3,317.52 ns / 11,008 B | 175.99 ns / 1,272 B | 115.13 ns / 272 B | 2,153.18 ns / 7,824 B | 2,667.59 ns / 6,116 B |
+| 32 lines, valid | 20.24 ns / 0 B | 24.81 ns / 0 B | 7,501.81 ns / 27,912 B | 145.08 ns / 1,536 B | 35.98 ns / 0 B | 1,036.53 ns / 8,160 B | 12,868.85 ns / 36,568 B |
+| 32 lines, 1 error | 23.22 ns / 0 B | 55.73 ns / 184 B | 8,458.45 ns / 30,184 B | 226.51 ns / 1,872 B | 81.57 ns / 120 B | 1,681.56 ns / 10,192 B | 13,334.58 ns / 37,008 B |
+| 32 lines, 4 errors | 26.99 ns / 72 B | 74.09 ns / 248 B | 9,858.50 ns / 35,312 B | 307.29 ns / 2,672 B | 143.32 ns / 280 B | 3,031.60 ns / 14,792 B | 13,566.41 ns / 37,728 B |
 
-[.NET 10 and .NET 11 results for 0.1.1](docs/benchmarks-0.1.1.md) · [Raw .NET 11 samples](docs/measurements/0.1.1/net11.tsv) · [Benchmark source](benchmarks/ZenValidation.Benchmarks)
+### .NET 11.0.1
+
+| Input and failures | ZenValidation 0.3.0 | Handwritten C# | FluentValidation 12.2.0 | ValiCraft 1.0.49 | ZeroAlloc.Validation 3.2.0 | Immediate.Validations 3.10.0 | Microsoft.Extensions.Validation 11.0.1 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flat, valid | 4.46 ns / 0 B | 4.81 ns / 0 B | 124.19 ns / 680 B | 6.25 ns / 0 B | 5.59 ns / 0 B | 32.71 ns / 240 B | 342.31 ns / 1,296 B |
+| Flat, 1 error | 5.27 ns / 0 B | 14.95 ns / 120 B | 663.23 ns / 2,936 B | 47.24 ns / 272 B | 27.65 ns / 56 B | 527.81 ns / 2,072 B | 519.93 ns / 1,760 B |
+| Flat, 3 errors | 12.40 ns / 56 B | 17.62 ns / 120 B | 1,371.20 ns / 5,312 B | 69.65 ns / 488 B | 51.04 ns / 120 B | 1,070.69 ns / 3,888 B | 760.99 ns / 2,308 B |
+| 3 lines, valid | 7.36 ns / 0 B | 9.00 ns / 0 B | 1,029.92 ns / 3,608 B | 25.41 ns / 144 B | 10.57 ns / 0 B | 159.68 ns / 1,200 B | 1,657.69 ns / 6,800 B |
+| 3 lines, 1 error | 7.91 ns / 0 B | 36.24 ns / 184 B | 1,700.43 ns / 5,864 B | 82.30 ns / 480 B | 54.68 ns / 120 B | 694.26 ns / 3,224 B | 1,851.90 ns / 7,128 B |
+| 3 lines, 4 errors | 13.77 ns / 72 B | 57.03 ns / 240 B | 3,154.32 ns / 10,944 B | 171.11 ns / 1,272 B | 106.74 ns / 272 B | 1,952.62 ns / 7,792 B | 2,328.43 ns / 8,140 B |
+| 32 lines, valid | 19.57 ns / 0 B | 26.87 ns / 0 B | 7,430.89 ns / 27,912 B | 150.08 ns / 1,536 B | 37.80 ns / 0 B | 1,011.32 ns / 8,160 B | 10,288.19 ns / 46,068 B |
+| 32 lines, 1 error | 21.82 ns / 0 B | 55.48 ns / 184 B | 8,155.91 ns / 30,168 B | 223.01 ns / 1,872 B | 81.29 ns / 120 B | 1,585.01 ns / 10,184 B | 10,609.55 ns / 46,396 B |
+| 32 lines, 4 errors | 26.42 ns / 72 B | 75.90 ns / 248 B | 9,941.67 ns / 35,248 B | 317.98 ns / 2,672 B | 139.07 ns / 280 B | 2,886.69 ns / 14,760 B | 11,344.03 ns / 47,408 B |
+
+[Method and Zendiator 2.2 results](docs/benchmarks-0.3.0.md) · [.NET 10](docs/measurements/0.3.0/net10.tsv) · [.NET 11](docs/measurements/0.3.0/net11.tsv) · [Benchmark source](benchmarks/ZenValidation.Benchmarks)
 
 ## Build and test
 
