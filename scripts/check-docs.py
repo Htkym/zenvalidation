@@ -62,7 +62,8 @@ def read_comparisons(runtime, directory=measurements):
                 raise SystemExit(f"Unsupported timing claim: {runtime} {suite} vs {peer}")
             if max(allocations[suite, "ZenValidation"]) > min(allocations[suite, peer]):
                 raise SystemExit(f"Unsupported allocation claim: {runtime} {suite} vs {peer}")
-        if not decision and len(pairs[suite, "ZenValidation.Tokens", "ZenValidation"]) != count:
+        if not decision and (len(pairs[suite, "ZenValidation.Tokens", "ZenValidation"]) != count or
+                             len(pairs[suite, "ZenValidation", "ZenValidation.Tokens"]) != count):
             raise SystemExit(f"Missing token measurements: {runtime} {suite}")
     return pairs, allocations
 
