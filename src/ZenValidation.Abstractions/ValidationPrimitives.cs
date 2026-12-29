@@ -350,6 +350,8 @@ public readonly struct ValidationResult
 
     public IReadOnlyDictionary<string, string[]> ToDictionary(bool includeWarnings = false)
     {
+        if (IsValid)
+            return EmptyDictionary.Instance;
         Dictionary<string, List<string>>? temp = null;
         foreach (var err in this)
         {

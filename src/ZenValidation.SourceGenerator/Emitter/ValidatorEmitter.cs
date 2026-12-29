@@ -10,6 +10,8 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
 {
     private const string Inline = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
     private readonly StringBuilder _code = new();
+    private readonly bool _hasRuleSets = d.Key == null && AllGroups(d.Groups).Any(g => g.RuleSet != null);
+    private string RuleSetArgument => _hasRuleSets ? ", ruleSet" : "";
     private void Line(string line) => _code.AppendLine(line);
     private string Modifier => d.Static ? "static " : "";
     private static string Contract(ValidatorSnapshot model) => "global::ZenValidation.I" + (model.Async ? "Async" : "") +
@@ -198,15 +200,16 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
             ? d.Groups.Last().Steps.Last().Loop : null;
         var indexed = tail is { Kind: "Length" };
 
+        var internalParameter = _hasRuleSets ? ruleArg : "";
         void BeginCheck(string result, string name)
         {
             var signature = $"public {Modifier}{result} {name}({Parameters}{ruleSet})";
             if (d.ReferenceModel && d.Key == null && (flat || indexed))
             {
                 Line(Inline);
-                Line($"{signature} => __{name}(instance, ruleSet);");
+                Line($"{signature} => __{name}(instance{RuleSetArgument});");
                 Line(Inline);
-                Line($"private {Modifier}{result} __{name}({d.Model} instance, string? ruleSet) {{");
+                Line($"private {Modifier}{result} __{name}({d.Model} instance{internalParameter}) {{");
             }
             else
                 Line($"{signature} {{");
@@ -225,7 +228,7 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
                 Line("ulong failures = 0, higher = 0;");
                 WriteGroups(d.Groups, Mode.Bits);
                 Line($"return ValidationResult.FromIndexedFailures(__base, failures, higher, {_prefix}, {_stride}); }}");
-                WideArray(d.Groups.Last(), tail!, ruleArg);
+                WideArray(d.Groups.Last(), tail!, internalParameter);
             }
             else if (flat)
             {
@@ -303,8 +306,12 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         foreach (var condition in g.Conditions)
             Line($"if (!({condition})) return default;");
         Line($"var {g.Value} = {g.ValueExpression};");
+        bool nonNull = false;
         foreach (var r in d.Rules.Where(r => !r.Async))
-            Line($"if ({r.Condition}) return new(ValidationResult.FromToken(new(__base + {r.Id})));");
+        {
+            Line($"if ({r.Test(g.Value, nonNull)}) return new(ValidationResult.FromToken(new(__base + {r.Id})));");
+            nonNull |= r.RequiresValue;
+        }
         Line($"var pending = {asyncRule.Condition};");
         Line("if (!pending.IsCompletedSuccessfully) return __Await(pending, cancellationToken);");
         Line("bool valid = pending.Result; cancellationToken.ThrowIfCancellationRequested();");
