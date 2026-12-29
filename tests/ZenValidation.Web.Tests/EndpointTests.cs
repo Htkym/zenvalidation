@@ -140,6 +140,9 @@ public sealed class EndpointTests
         var end = properties.GetProperty("end_date");
         Assert.Equal(2, end.GetProperty("minimum").GetInt32());
         Assert.Equal(20, end.GetProperty("exclusiveMaximum").GetInt32());
-        Assert.Equal(1, properties.GetProperty("guests").GetProperty("minItems").GetInt32());
+        var guests = properties.GetProperty("guests");
+        Assert.Equal(1, guests.GetProperty("minItems").GetInt32());
+        Assert.Equal(4, guests.GetProperty("maxItems").GetInt32());
+        Assert.False(guests.TryGetProperty("maxLength", out _));
     }
 }

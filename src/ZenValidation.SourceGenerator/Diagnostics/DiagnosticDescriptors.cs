@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -12,8 +13,14 @@ internal sealed record Issue(int Code, string Path, int Start, int Length, int R
             line.StartLinePosition.Character, line.EndLinePosition.Line, line.EndLinePosition.Character);
     }
 
-    public Diagnostic Diagnostic() => Microsoft.CodeAnalysis.Diagnostic.Create(Descriptors[Code - 1],
-        Location.Create(Path, new TextSpan(Start, Length), new LinePositionSpan(new(Row, Column), new(EndRow, EndColumn))));
+    public Diagnostic Diagnostic(Compilation? compilation = null)
+    {
+        var span = new TextSpan(Start, Length);
+        var matches = compilation?.SyntaxTrees.Where(tree => tree.FilePath == Path).Take(2).ToArray();
+        var location = matches is { Length: 1 } ? Location.Create(matches[0], span)
+            : Location.Create(Path, span, new LinePositionSpan(new(Row, Column), new(EndRow, EndColumn)));
+        return Microsoft.CodeAnalysis.Diagnostic.Create(Descriptors[Code - 1], location);
+    }
 
     private static DiagnosticDescriptor Rule(string id, string message, DiagnosticSeverity severity = DiagnosticSeverity.Error)
         => new(id, "Validator definition", message, "ZenValidation", severity, true);

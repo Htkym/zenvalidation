@@ -34,6 +34,10 @@ public class GeneratorTests(ITestOutputHelper output)
     [InlineData(2, "var r = rules.For(m => m.Code); r.NotEmpty();")]
     [InlineData(2, "for (;;) { rules.For(m => m.Code).NotEmpty(); }")]
     [InlineData(2, "rules.ToString();")]
+    [InlineData(2, "rules.For(m => m.Code).When(m => true, ApplyConditionTo.CurrentValidator).NotEmpty();")]
+    [InlineData(2, "rules.For(m => m.Number).IsEnumName<System.DayOfWeek>();")]
+    [InlineData(2, "rules.For(m => m.Code).NotEmpty().WithName(Title);", "private static string Title => \"Code\";")]
+    [InlineData(5, "rules.For(m => m.Code).MinimumLength(-1);")]
     [InlineData(3, "rules.For(m => m.Number + 1).GreaterThan(0);")]
     [InlineData(4, "rules.For(m => m.Code).Matches(\"[\");")]
     [InlineData(5, "rules.For(m => m.Code).Length(3, 2);")]
@@ -80,6 +84,23 @@ public class GeneratorTests(ITestOutputHelper output)
                 Assert.Single(method.ParameterList.Parameters);
             var guards = method.DescendantNodes().OfType<UnaryPatternSyntax>();
             Assert.Equal(name == "__Validate" && cascade == "Continue" ? 4 : 0, guards.Count());
+        }
+    }
+
+    [Fact]
+    public void EditorShowsDeclaredRulesAndHidesPlumbing()
+    {
+        var compilation = Compile("rules.For(m => m.Code).NotEmpty().MinimumLength(2);");
+        CSharpGeneratorDriver.Create(new ZenValidationGenerator()).RunGeneratorsAndUpdateCompilation(compilation, out var generated,
+            out _, TestContext.Current.CancellationToken);
+        var validator = generated.GetTypeByMetadataName("Sample")!;
+        var docs = Assert.Single(validator.GetMembers("Validate")).GetDocumentationCommentXml(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains("<c>Code</c> (NotEmpty, MinLength)", docs);
+        foreach (var name in new[] { "AppendErrors", "ValidateStatic", "ValidateTokensStatic", "GetAffectedMaskStatic", "IsValidStatic" })
+        {
+            var attributes = Assert.Single(validator.GetMembers(name)).GetAttributes();
+            var hidden = Assert.Single(attributes, a => a.AttributeClass?.Name == "EditorBrowsableAttribute");
+            Assert.Equal((int)System.ComponentModel.EditorBrowsableState.Never, hidden.ConstructorArguments[0].Value);
         }
     }
 

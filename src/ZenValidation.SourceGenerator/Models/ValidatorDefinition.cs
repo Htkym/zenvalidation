@@ -26,14 +26,14 @@ internal sealed class Group(int number, string instance, string[] indices, bool 
     public string[] Indices => indices;
     public bool Stop = stop;
     public string? RuleSet => ruleSet;
-    public string Path = "", Member = "", ValueExpression = "";
+    public string Path = "", Member = "", DisplayName = "", ValueExpression = "";
     public int Root;
     public readonly List<string> Conditions = [];
     public readonly HashSet<int> Reads = [];
     public readonly List<Step> Steps = [];
 }
 
-internal sealed record Step(Rule? Rule = null, Loop? Loop = null, Child? Child = null);
+internal sealed record Step(Rule? Rule = null, Loop? Loop = null, Child? Child = null, string? Guard = null);
 internal sealed record Loop(string Index, string Kind, bool Guard, string Type, string Element)
 {
     public List<Group> Groups { get; } = [];

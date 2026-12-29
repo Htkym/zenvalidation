@@ -6,6 +6,12 @@ public sealed class ZenValidatorAttribute : Attribute
     public CascadeMode DefaultPropertyCascade { get; set; } = CascadeMode.Continue;
 }
 
+public enum ApplyConditionTo
+{
+    AllValidators,
+    CurrentValidator
+}
+
 public abstract class Validator<T>
 {
     protected abstract void DefineRules(RuleBuilder<T> rules);
@@ -77,21 +83,28 @@ public readonly ref struct PropertyRuleBuilder<T, TProp>
     public PropertyRuleBuilder<T, TProp> ExactLength(int exact) => default;
     public PropertyRuleBuilder<T, TProp> MinLength(int min) => default;
     public PropertyRuleBuilder<T, TProp> MaxLength(int max) => default;
+    public PropertyRuleBuilder<T, TProp> MinimumLength(int min) => default;
+    public PropertyRuleBuilder<T, TProp> MaximumLength(int max) => default;
     public PropertyRuleBuilder<T, TProp> Email() => default;
     public PropertyRuleBuilder<T, TProp> Matches(string regexPattern) => default;
     public PropertyRuleBuilder<T, TProp> Matches(Func<System.Text.RegularExpressions.Regex> generatedRegexFactory) => default;
     public PropertyRuleBuilder<T, TProp> PrecisionScale(int expectedPrecision, int expectedScale, bool ignoreTrailingZeros = false) => default;
     public PropertyRuleBuilder<T, TProp> IsInEnum() => default;
+    public PropertyRuleBuilder<T, TProp> IsEnumName<TEnum>() where TEnum : struct, Enum => default;
     public PropertyRuleBuilder<T, TProp> Must(Func<TProp, bool> predicate) => default;
     public PropertyRuleBuilder<T, TProp> Must(PropertyPredicate<T, TProp> predicate) => default;
+    public PropertyRuleBuilder<T, TProp> MustAsync(Func<TProp, CancellationToken, ValueTask<bool>> predicate) => default;
     public PropertyRuleBuilder<T, TProp> MustAsync(Func<T, TProp, CancellationToken, ValueTask<bool>> predicate) => default;
     public PropertyRuleBuilder<T, TProp> SetValidator<TChildValidator>() => default;
     public PropertyRuleBuilder<T, TProp> ForEach<TElement>(Action<RuleBuilder<TElement>> elementRules) => default;
     public PropertyRuleBuilder<T, TProp> ForEachValue<TElement>(Action<PropertyRuleBuilder<T, TElement>> elementRules) => default;
     public PropertyRuleBuilder<T, TProp> When(Func<T, bool> condition) => default;
     public PropertyRuleBuilder<T, TProp> When(RefPredicate<T> condition) => default;
+    public PropertyRuleBuilder<T, TProp> When(Func<T, bool> condition, ApplyConditionTo applyConditionTo) => default;
+    public PropertyRuleBuilder<T, TProp> When(RefPredicate<T> condition, ApplyConditionTo applyConditionTo) => default;
     public PropertyRuleBuilder<T, TProp> Unless(Func<T, bool> condition) => default;
     public PropertyRuleBuilder<T, TProp> Unless(RefPredicate<T> condition) => default;
+    public PropertyRuleBuilder<T, TProp> WithName(string name) => default;
     public PropertyRuleBuilder<T, TProp> WithErrorCode(string errorCode) => default;
     public PropertyRuleBuilder<T, TProp> WithMessage(string message) => default;
     public PropertyRuleBuilder<T, TProp> WithMessage(PropertyMessageFactory<T, TProp> messageFactory) => default;

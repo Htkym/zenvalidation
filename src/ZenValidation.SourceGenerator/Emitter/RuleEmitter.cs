@@ -19,6 +19,26 @@ internal sealed partial class ValidatorEmitter
         return (step.Rule?.Async ?? step.Child!.Async) == (mode == Mode.Async);
     }
 
+    private void ReadValue(GroupModel group, StepModel first)
+    {
+        if (first.Guard == null)
+            Line($"var {group.Value} = {group.ValueExpression};");
+        else
+        {
+            Line($"bool read{group.Value} = {first.Guard};");
+            Line($"var {group.Value} = read{group.Value} ? {group.ValueExpression} : default!;");
+        }
+    }
+
+    private void BeginStep(GroupModel group, StepModel step, StepModel first)
+    {
+        var value = group.Value;
+        if (step.Guard != null)
+            Line($"if ({(ReferenceEquals(step, first) ? "read" + value : step.Guard)}) {{");
+        if (first.Guard != null && !ReferenceEquals(step, first))
+            Line($"if (!read{value}) {{ {value} = {group.ValueExpression}; read{value} = true; }}");
+    }
+
     private void WriteGroups(IEnumerable<GroupModel> groups, Mode mode)
     {
         foreach (var g in groups)
@@ -41,7 +61,7 @@ internal sealed partial class ValidatorEmitter
             if (conditions.Count != 0)
                 Line($"if ({string.Join(" && ", conditions)})");
             Line("{");
-            Line($"var {g.Value} = {g.ValueExpression};");
+            ReadValue(g, steps[0]);
             var cascade = mode is not (Mode.Boolean or Mode.First) && g.Stop && steps.Length > 1;
             var count = mode switch
             {
@@ -60,6 +80,7 @@ internal sealed partial class ValidatorEmitter
                     Line($"if ({count} == before{g.Value}) {{");
                 if (_hasRuleSets && nestedSets && step.Loop == null)
                     Line($"if ({selected}) {{");
+                BeginStep(g, step, steps[0]);
                 if (step.Loop != null)
                     WriteLoop(g, step.Loop, mode);
                 else if (step.Child != null)
@@ -68,9 +89,11 @@ internal sealed partial class ValidatorEmitter
                 {
                     var rule = step.Rule!;
                     WriteRule(g, rule, mode, nonNull);
-                    if (g.Stop || mode is Mode.Boolean or Mode.First)
+                    if (step.Guard == null && (g.Stop || mode is Mode.Boolean or Mode.First))
                         nonNull |= rule.RequiresValue;
                 }
+                if (step.Guard != null)
+                    Line("}");
                 if (_hasRuleSets && nestedSets && step.Loop == null)
                     Line("}");
                 if (cascade && i > 0)

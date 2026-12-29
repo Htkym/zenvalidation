@@ -51,7 +51,8 @@ public sealed class ZendiatorRouteValidationAnalyzer : DiagnosticAnalyzer
     {
         None = 0,
         Sync = 1,
-        Async = 2
+        Async = 2,
+        Multiple = 4
     }
 
     private sealed class Audit
@@ -63,6 +64,7 @@ public sealed class ZendiatorRouteValidationAnalyzer : DiagnosticAnalyzer
         private readonly ConcurrentDictionary<INamedTypeSymbol, Location> _topics = new(SymbolEqualityComparer.Default);
         private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _syncPublishers = new(SymbolEqualityComparer.Default);
         private readonly ConcurrentDictionary<INamedTypeSymbol, Location> _decorated = new(SymbolEqualityComparer.Default);
+        private readonly ConcurrentDictionary<INamedTypeSymbol, bool> _handlerValidation = new(SymbolEqualityComparer.Default);
         private bool _module;
         private bool _bridge;
 
@@ -104,6 +106,8 @@ public sealed class ZendiatorRouteValidationAnalyzer : DiagnosticAnalyzer
         {
             _messages.TryAdd(message, handler.Locations[0]);
             _handlers.AddOrUpdate(message, mode, (_, existing) => existing | mode);
+            if (handler.GetAttributes().Any(a => a.AttributeClass?.BaseType?.ToDisplayString() == "ZenValidation.Zendiator.ValidationSettingsAttribute"))
+                _handlerValidation.TryAdd(message, true);
         }
 
         public void ReadUse(SyntaxNodeAnalysisContext context)
@@ -162,7 +166,7 @@ public sealed class ZendiatorRouteValidationAnalyzer : DiagnosticAnalyzer
             if (type.BaseType!.TypeArguments[0] is not INamedTypeSymbol model)
                 return;
             var mode = IsAsync(type, compilation, new HashSet<ISymbol>(SymbolEqualityComparer.Default), token) ? Mode.Async : Mode.Sync;
-            _validators.AddOrUpdate(model, mode, (_, existing) => existing | mode);
+            _validators.AddOrUpdate(model, mode, (_, existing) => existing | mode | Mode.Multiple);
         }
 
         private static bool IsAsync(INamedTypeSymbol type, Compilation compilation, HashSet<ISymbol> visited, CancellationToken token)
@@ -282,7 +286,36 @@ public sealed class ZendiatorRouteValidationAnalyzer : DiagnosticAnalyzer
                 if (mode != Mode.None && _endpoints.TryGetValue(message, out var endpoint))
                     context.ReportDiagnostic(Diagnostic.Create(Duplicate, endpoint, message.Name));
 
-                void Issue(DiagnosticDescriptor rule) => context.ReportDiagnostic(Diagnostic.Create(rule, location, message.Name));
+                void Issue(DiagnosticDescriptor rule)
+                {
+                    var properties = (rule == Unwired || rule == WrongMode) && SuggestAttribute() is { } suggestion
+                        ? ImmutableDictionary<string, string?>.Empty.Add("ValidationAttribute", suggestion)
+                        : null;
+                    context.ReportDiagnostic(Diagnostic.Create(rule, location, properties, message.Name));
+                }
+
+                string? SuggestAttribute()
+                {
+                    if (topic || marker || multi || _endpoints.ContainsKey(message) || _handlerValidation.ContainsKey(message) ||
+                        !SymbolEqualityComparer.Default.Equals(message.ContainingAssembly, context.Compilation.Assembly) ||
+                        available is not (Mode.Sync or Mode.Async) || syncRoute && available == Mode.Async)
+                        return null;
+
+                    var routes = contracts.Where(i => i is { Name: "IRequest", Arity: 1 } ||
+                        i.Name is "ISyncRequest" or "INotification" or "IStreamRequest").ToArray();
+                    if (routes.Length != 1)
+                        return null;
+                    var route = routes[0];
+                    if (!IsUnionRequest(route) || mode != Mode.None && !union)
+                        return union ? null : available == Mode.Sync ? "ValidateOrThrowAttribute" : "ValidateAsyncOrThrowAttribute";
+                    var response = (INamedTypeSymbol)route.TypeArguments[0];
+                    if (response.OriginalDefinition.ToDisplayString() == "ZenValidation.Zendiator.Validated<TValue>")
+                        return available == Mode.Sync ? "ValidateInlineAttribute" : null;
+                    if (!response.InstanceConstructors.Any(c => c.DeclaredAccessibility == Accessibility.Public &&
+                        c.Parameters.Length == 1 && c.Parameters[0].Type.ToDisplayString() == "ZenValidation.Zendiator.ValidationFailed"))
+                        return null;
+                    return available == Mode.Sync ? "ValidateAttribute" : "ValidateAsyncAttribute";
+                }
             }
         }
 

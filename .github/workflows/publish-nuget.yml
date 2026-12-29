@@ -71,7 +71,8 @@ jobs:
           : "${NUGET_USER:?Set the NUGET_USER repository variable to your nuget.org username}"
           sha256sum --check --strict SHA256SUMS
           packages=(ZenValidation.Abstractions ZenValidation ZenValidation.AspNetCore ZenValidation.Blazor ZenValidation.Zendiator ZenValidation.Zendiator.PubSub)
-          test "$(wc -l < SHA256SUMS)" -eq $((2 * ${#packages[@]}))
+          test "$(wc -l < SHA256SUMS)" -eq $((2 * ${#packages[@]} + 1))
+          grep -Fqx "ZenValidation.CodeFixes.${GITHUB_REF_NAME#v}.nupkg" < <(cut -c67- SHA256SUMS)
           for id in "${packages[@]}"; do
             for ext in nupkg snupkg; do
               grep -Fqx "$id.${GITHUB_REF_NAME#v}.$ext" < <(cut -c67- SHA256SUMS)

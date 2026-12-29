@@ -98,6 +98,7 @@ function Copy-PackageConsumer([string]$Source, [string[]]$Packages) {
         $ref = $project.CreateElement("PackageReference")
         $ref.SetAttribute("Include", $package)
         $ref.SetAttribute("Version", $version)
+        if ($package -eq "ZenValidation.CodeFixes") { $ref.SetAttribute("PrivateAssets", "all") }
         $group.AppendChild($ref) | Out-Null
     }
     $project.Save("$app/$name.csproj")
@@ -108,6 +109,17 @@ Test-Example ZenValidation.Zendiator docs/zendiator.md 'Quantity.*greater than' 
 Test-Example ZenValidation.Zendiator.PubSub docs/pubsub.md '^Delivered 3, rejected 1$' 'ZenValidation.Zendiator'
 Copy-PackageConsumer tests/ZenValidation.Web.Tests ZenValidation.Blazor,ZenValidation.AspNetCore
 dotnet test --project "$work/ZenValidation.Web.Tests/ZenValidation.Web.Tests.csproj" -c Release
+Copy-PackageConsumer tests/ZenValidation.CodeFixes.Tests ZenValidation.CodeFixes,ZenValidation.Zendiator
+@'
+<Project>
+  <Target Name="ReferencePackagedAnalyzers" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Include="@(Analyzer)" Condition="$([System.String]::Copy('%(Analyzer.Filename)').StartsWith('ZenValidation.'))" />
+    </ItemGroup>
+  </Target>
+</Project>
+'@ | Set-Content "$work/ZenValidation.CodeFixes.Tests/Directory.Build.targets"
+dotnet test --project "$work/ZenValidation.CodeFixes.Tests/ZenValidation.CodeFixes.Tests.csproj" -c Release
 Copy-PackageConsumer samples/ZenValidation.AotSmoke ZenValidation
 Copy-PackageConsumer samples/ZenValidation.Zendiator.AotSmoke ZenValidation.Zendiator,ZenValidation.Zendiator.PubSub
 & "$PSScriptRoot/Test-NativeAot.ps1" -RuntimeIdentifier $RuntimeIdentifier -SamplesPath $work

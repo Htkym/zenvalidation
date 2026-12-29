@@ -74,6 +74,8 @@ public sealed class RouteAnalyzerTests
             DiagnosticSeverity.Error, DiagnosticSeverity.Warning], diagnostics.Select(d => d.Severity));
         Assert.All(diagnostics, d => Assert.True(d.Location.IsInSource));
         Assert.Contains("Shared.Number", diagnostics[^1].GetMessage());
+        Assert.Equal("ValidateOrThrowAttribute", diagnostics[1].Properties["ValidationAttribute"]);
+        Assert.Equal("ValidateAsyncOrThrowAttribute", diagnostics[2].Properties["ValidationAttribute"]);
     }
 
     [Fact]
@@ -103,6 +105,10 @@ public sealed class RouteAnalyzerTests
             }
             """));
         Assert.Equal(["ZVAL2003", "ZVAL2003"], diagnostics.Select(d => d.Id));
+        var parent = Assert.Single(diagnostics, d => d.GetMessage().Contains("Parent"));
+        Assert.Equal("ValidateAsyncOrThrowAttribute", parent.Properties["ValidationAttribute"]);
+        var notice = Assert.Single(diagnostics, d => d.GetMessage().Contains("Notice"));
+        Assert.False(notice.Properties.ContainsKey("ValidationAttribute"));
     }
 
     [Fact]

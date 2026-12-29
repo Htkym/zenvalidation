@@ -120,13 +120,20 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
         }
         var chain = new Stack<InvocationExpressionSyntax>();
         var current = body;
+        string? displayName = null;
         while (current is InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } call)
         {
             if (!DirectCall(call) && (semantic.GetSymbolInfo(call, cancellation).Symbol is not IMethodSymbol method || method.IsExtensionMethod ||
                 method.ContainingNamespace.ToDisplayString() != "ZenValidation" ||
                 call.ArgumentList.Arguments.Any(a => a.NameColon != null && method.Parameters[call.ArgumentList.Arguments.IndexOf(a)].Name != a.NameColon.Name.Identifier.ValueText)))
                 throw new Unsupported(2, call);
-            chain.Push(call);
+            if (Name(call) == "WithName")
+            {
+                var label = String(Arg(call));
+                displayName ??= label;
+            }
+            else
+                chain.Push(call);
             current = access.Expression;
         }
         if (current is not IdentifierNameSyntax id || id.Identifier.ValueText != builder || chain.Count == 0)
@@ -187,8 +194,10 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
             }
         }
         group.Member = group.Path.Split('.').Last().Split('[')[0];
+        group.DisplayName = displayName ?? group.Member;
         if (context.Root < 0)
             Dependencies(group, body);
+        var sourceRule = first;
         while (chain.Count != 0)
         {
             cancellation.ThrowIfCancellationRequested();
@@ -200,7 +209,17 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                     break;
                 case "When":
                 case "Unless":
-                    group.Conditions.Add(Condition(call, context.Instance));
+                    var condition = Condition(call, context.Instance);
+                    var scope = call.ArgumentList.Arguments.Count == 1 ? 0 : Integer(Arg(call, 1));
+                    if (scope == 0)
+                        group.Conditions.Add(condition);
+                    else if (scope == 1 && group.Steps.LastOrDefault() is { } step)
+                        group.Steps[group.Steps.Count - 1] = step with
+                        {
+                            Guard = step.Guard == null ? condition : step.Guard + " && " + condition
+                        };
+                    else
+                        throw new Unsupported(2, call);
                     break;
                 case "WithSeverity":
                 case "WithMessage":
@@ -214,7 +233,10 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                     else if (Name(call) == "WithErrorCode")
                         last.Rule.Code = String(arg);
                     else if (semantic.GetConstantValue(arg, cancellation).Value is string text)
-                        last.Rule.Message = text;
+                    {
+                        last.Rule.Dynamic = null;
+                        last.Rule.Message = ExpandMessage(text, group.DisplayName, sourceRule);
+                    }
                     else
                         last.Rule.Dynamic = Helper(arg, context.Instance, group.Value);
                     break;
@@ -239,6 +261,7 @@ internal sealed partial class DslParser(SemanticModel semantic, INamedTypeSymbol
                     group.Steps.Add(new(Child: ChildValidator(call, property)));
                     break;
                 default:
+                    sourceRule = call;
                     var rule = Check(group, property, call);
                     group.Steps.Add(new(Rule: rule));
                     _definition.Rules.Add(rule);

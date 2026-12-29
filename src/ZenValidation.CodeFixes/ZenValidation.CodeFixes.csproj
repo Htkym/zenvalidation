@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <IsPackable>true</IsPackable>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <Description>Roslyn code fixes for ZenValidation validators, generated regular expressions, Zendiator validation attributes and migration from FluentValidation.</Description>
+    <PackageTags>roslyn;code-fix;migration;fluentvalidation</PackageTags>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" PrivateAssets="all" />
+    <ProjectReference Include="Analyzers/ZenValidation.CodeFixes.Analyzers.csproj" PrivateAssets="all" />
+    <Compile Remove="Analyzers/**/*.cs" />
+    <None Include="$(TargetPath)" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    <None Include="Analyzers/bin/$(Configuration)/netstandard2.0/ZenValidation.CodeFixes.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+  </ItemGroup>
+</Project>
