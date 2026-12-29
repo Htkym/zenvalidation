@@ -1,7 +1,8 @@
 # Validate Blazor forms and ASP.NET Core Minimal APIs
 
 Use `ZenValidation.Blazor` in a Blazor app and `ZenValidation.AspNetCore` in a Minimal API host.
-Register validators in each app with `builder.Services.AddZenValidation()`.
+Add version 0.3.0 of the corresponding package. Call `builder.Services.AddZenValidation()` before building the app.
+If validators live in another assembly, put that registration call in the assembly that declares them.
 Each integration resolves `IAsyncValidator<T>` first, then `IValidator<T>`.
 
 The examples use this model and validator.
@@ -102,9 +103,31 @@ Errors return HTTP 400 with a validation problem document keyed by property path
 Warnings alone allow the handler to run. The extension also adds the HTTP 400 response to OpenAPI.
 Use `.AddEndpointFilter<ZenValidationEndpointFilter<Booking>>()` for a first-argument check without adding response metadata.
 
-The transformer copies required properties, string lengths, collection sizes, numeric bounds, patterns and formats from the generated schema.
+## Publish generated constraints
+
+`AddZenValidationSchema<Booking, BookingValidator>()` reads `BookingValidator.Schema.Constraints` directly. The transformer uses the existing JSON type information and requires no runtime scan of the validator.
 It respects the JSON naming policy and `[JsonPropertyName]`.
-Keep server validation enabled for constraints that OpenAPI cannot express, including comparisons between two fields.
+
+| Unconditional rule | OpenAPI output |
+| --- | --- |
+| Required members | `required` |
+| String length bounds | `minLength` and `maxLength` |
+| Collection length bounds on an array schema | `minItems` and `maxItems` |
+| Numeric comparisons against constants | Inclusive or exclusive numeric bounds |
+| `Email()` | `format` |
+| `Matches` with a constant or `[GeneratedRegex]` method | `pattern` |
+
+To expose a pattern, add `using System.Text.RegularExpressions;` to the validator file.
+Declare the following method in the partial validator and call `rules.For(x => x.Code).Matches(Upper);` for a string property.
+
+```csharp
+[GeneratedRegex("^[A-Z]{2}$")]
+private static partial Regex Upper();
+```
+
+The generator reads the pattern directly from the attribute. A client sees `^[A-Z]{2}$` in the schema.
+Regex options stay in the server implementation. A factory without a known pattern supplies no `pattern`.
+The transformer uses unconditional top-level rules outside named rule sets. Keep server validation for conditional checks, child objects and comparisons between fields.
 
 ## Choose one server validation boundary
 

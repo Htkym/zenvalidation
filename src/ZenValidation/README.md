@@ -6,7 +6,7 @@ The example runs without dependency injection, a web framework or a mediator.
 
 ## Validate an order
 
-Replace `Program.cs` in a console app with this example.
+Run `dotnet add package ZenValidation --version 0.3.0` in a console project. Replace `Program.cs` with this example.
 
 ```csharp
 using ZenValidation;
@@ -32,13 +32,14 @@ public sealed partial class OrderValidator : Validator<Order>
 ```
 
 The program prints `Lines[1].Quantity POSITIVE`. Use `ValidateFirst` for one failure, `IsValid` for a boolean or `ValidateTokens` for a caller-owned span.
-Inspect `obj/ZenValidationPlan.md` to see which properties each rule reads.
+Build with `dotnet build -p:ZenValidationEmitPlan=true` to write [the validation plan](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md#inspect-the-validation-plan).
+The plan lists the properties each rule reads. Opening a generated validation method also shows its rule summary.
 
 Use `services.AddZenValidation()` to register injectable validators in the declaring assembly.
 Asynchronous rules use `IAsyncValidator<T>`. The core supports Native AOT.
 
 Keep validators in your model's project or a separate class library. Add [request validation](https://github.com/Htkym/zenvalidation/blob/main/docs/zendiator.md) or [topic validation](https://github.com/Htkym/zenvalidation/blob/main/docs/pubsub.md) to the application that dispatches messages.
 
-[Getting started](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md) · [Rule reference](https://github.com/Htkym/zenvalidation/blob/main/docs/rules.md) · [FluentValidation migration](https://github.com/Htkym/zenvalidation/blob/main/docs/migrating-from-fluentvalidation.md) · [Benchmarks](https://github.com/Htkym/zenvalidation/blob/main/docs/benchmarks-0.1.1.md)
+[Getting started](https://github.com/Htkym/zenvalidation/blob/main/docs/getting-started.md) · [Rule reference](https://github.com/Htkym/zenvalidation/blob/main/docs/rules.md) · [FluentValidation migration](https://github.com/Htkym/zenvalidation/blob/main/docs/migrating-from-fluentvalidation.md) · [Benchmarks](https://github.com/Htkym/zenvalidation/blob/main/README.md#net-validation-benchmarks)
 
 [日本語](https://github.com/Htkym/zenvalidation/blob/main/README.ja.md) · [Source and issues](https://github.com/Htkym/zenvalidation)

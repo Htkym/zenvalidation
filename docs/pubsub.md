@@ -1,7 +1,7 @@
 # Validate Zendiator.PubSub topics in C#
 
 Use `ZenValidation.Zendiator.PubSub` when subscribers join and leave at runtime.
-It references `ZenValidation` and `Zendiator.PubSub` 2.1.0. [Zendiator.PubSub](https://github.com/Htkym/zendiator/blob/v2.1.0/src/Zendiator.PubSub/Zendiator.PubSub.csproj) brings in the Zendiator runtime.
+It references `ZenValidation` and `Zendiator.PubSub` 2.2.0. [Zendiator.PubSub](https://github.com/Htkym/zendiator/blob/v2.2.0/src/Zendiator.PubSub/Zendiator.PubSub.csproj) brings in the Zendiator runtime.
 You can publish and subscribe without installing `ZenValidation.Zendiator` or calling `AddZendiator()`.
 For requests or static notifications, see [Zendiator routes](zendiator.md).
 
@@ -12,7 +12,7 @@ To try the package from a checkout, [build a local NuGet feed](getting-started.m
 Use `Microsoft.Extensions.DependencyInjection` 10.0.0 for .NET 10 or 11.0.0 for .NET 11.
 
 ```sh
-dotnet add package ZenValidation.Zendiator.PubSub --version 0.2.0
+dotnet add package ZenValidation.Zendiator.PubSub --version 0.3.0
 dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0
 ```
 
@@ -52,7 +52,8 @@ public sealed partial class StockChangeValidator : Validator<StockChange>
 ```
 
 Run `dotnet run`. Expect `Delivered 3, rejected 1`. The publisher validates once even when nobody subscribes.
-An invalid message reaches no subscribers. Exceptions from subscribers propagate to the caller.
+Any failure, including a warning or informational entry, prevents delivery. Inspect the returned `ValidationResult` to decide what to report.
+Exceptions from subscribers propagate to the caller.
 
 ## Choose how to handle failures
 
@@ -76,7 +77,7 @@ services.AddZendiatorPubSub(options => options.AddSyncTopic<StockChange>());
 services.AddValidatedTopic<StockChange>();
 ```
 
-Register the decorator after all topics and mediator bridges. It resolves a synchronous validator and throws `ValidationException` before delivering invalid input.
+Register the decorator after all topics and mediator bridges, before building the service provider. It resolves a synchronous validator and throws `ValidationException` before delivering invalid input.
 Match the validator lifetime to the publisher. A singleton publisher cannot use a scoped validator.
 The result-returning overloads that take a synchronous validator reuse the decorator's check when both use the same validator instance.
 
@@ -87,4 +88,4 @@ With `UsePubSub()`, the mediator calls static handlers before forwarding the not
 Put `[ValidateOrThrow]` on the notification to reject it before either group runs.
 A topic decorator protects only the dynamic subscribers. Choose one place to validate a forwarded message to avoid duplicate checks.
 
-See [Zendiator.PubSub registration and lifetimes](https://github.com/Htkym/zendiator/blob/v2.1.0/docs/pubsub.md) and the [combined Native AOT example](../samples/ZenValidation.Zendiator.AotSmoke/Program.cs).
+See [Zendiator.PubSub registration and lifetimes](https://github.com/Htkym/zendiator/blob/v2.2.0/docs/pubsub.md) and the [combined Native AOT example](../samples/ZenValidation.Zendiator.AotSmoke/Program.cs).

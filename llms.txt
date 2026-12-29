@@ -2,7 +2,12 @@
 
 > ZenValidation is an MIT-licensed, source-generated C# validation library for .NET 10 and .NET 11. Define fluent rules in a partial Validator<T> class. The Roslyn generator emits static methods or injectable validators and supports Native AOT.
 
-ZenValidation 0.2.0 targets net10.0 and net11.0 in all six runtime packages. Use C# 14 or later. Install ZenValidation alone for standalone validation. Use ZenValidation.Abstractions for contracts without a DI dependency. Inspect obj/ZenValidationPlan.md to see which fields each rule reads.
+## Four rules for generated code
+
+1. Install `ZenValidation` 0.3.0 in the project that declares the validator. Mark the class `[ZenValidator]`, make it and its enclosing types `partial`, and derive it from `Validator<T>`. Use C# 14 or later.
+2. Keep `DefineRules` declarative. Use `When`, `RuleSet` and `ForEach`. An ordinary if statement, loop, local variable or arbitrary extension can cause `ZVAL0002`. Build with `-p:ZenValidationEmitPlan=true` to inspect rule dependencies in `obj/ZenValidationPlan.md`.
+3. Call generated static methods directly for dependency-free validators. Use an instance for injected dependencies. With `MustAsync`, await `ValidateAsync` and pass the cancellation token. Never block on the asynchronous validator.
+4. Pick a single validation boundary for a message. Use `ZenValidation.Zendiator` for static routes and `ZenValidation.Zendiator.PubSub` for dynamic topics, with Zendiator 2.2.0. Omit both packages for standalone validation. Install `ZenValidation.CodeFixes` with `PrivateAssets="all"` only for editor support.
 
 ## Get started
 
@@ -15,10 +20,10 @@ ZenValidation 0.2.0 targets net10.0 and net11.0 in all six runtime packages. Use
 
 - [Rule reference](docs/rules.md) covers null handling, comparisons, When, RuleSet, CascadeMode, MustAsync and ValidationSession.
 - [Blazor and ASP.NET Core](docs/blazor-aspnetcore.md) covers ZenValidation.Blazor for EditForm and ZenEditContextValidator, and ZenValidation.AspNetCore for WithZenValidation, HTTP 400 and OpenAPI.
-- [Zendiator 2.1.0 requests](docs/zendiator.md) use ZenValidation.Zendiator for ValidateInline, Validated<T>, ValidationFailed, IValidationErrors, SendAll, static notifications, cascaded messages and ZenValidationModule.
+- [Zendiator 2.2.0 requests](docs/zendiator.md) use ZenValidation.Zendiator for ValidateInline, Validated<T>, ValidationFailed, IValidationErrors, SendAll, static notifications, cascaded messages and ZenValidationModule.
 - [Reuse a standalone validator](docs/zendiator.md#reuse-a-standalone-validator) shows how SetValidator keeps the domain project independent of Zendiator.
 - [Dynamic Pub/Sub](docs/pubsub.md) uses ZenValidation.Zendiator.PubSub for TryPublish, PublishValidatedAsync, AddValidatedTopic and keyed topics. A mediator registration is optional.
-- [Compiler diagnostics](docs/diagnostics.md) lists ZVAL0001 through ZVAL0012 and ZVAL2001 through ZVAL2006.
+- [Compiler diagnostics](docs/diagnostics.md) lists ZVAL0001 through ZVAL0012 and ZVAL2001 through ZVAL2006. [Editor actions](docs/diagnostics.md#install-editor-fixes) include ZVAL3001 for a limited set of FluentValidation constructors.
 
 ## Source and measurements
 
@@ -26,6 +31,5 @@ ZenValidation 0.2.0 targets net10.0 and net11.0 in all six runtime packages. Use
 - [Validator contracts](src/ZenValidation.Abstractions/IValidator.cs) define sync, async and keyed validators.
 - [Validation results](src/ZenValidation.Abstractions/ValidationPrimitives.cs) define tokens, descriptors, error paths and messages.
 - [Allocation tests](tests/ZenValidation.Allocation.Tests/AllocationTests.cs) cover caller buffers and completed asynchronous checks.
-- [Zendiator 2.1.0 benchmarks](docs/benchmarks-0.2.0.md) cover Send and dynamic topics with 0, 1, 8 and 32 subscribers on ZenValidation 0.2.0.
-- [Core benchmarks and allocations](docs/benchmarks-0.1.1.md) compare 0.1.1 with 0.1.0 on .NET 10 and .NET 11. See the [comparison table](README.md#net-validation-benchmarks) for handwritten C# and five validation libraries.
-- [0.1.0 benchmarks](docs/benchmarks.md) include the prototype targets, input definitions and dynamic topic experiments.
+- [ZenValidation 0.3.0 measurements](docs/benchmarks-0.3.0.md) cover standalone and Zendiator 2.2.0 requests and topics. The [separate .NET 10 and 11 tables](README.md#net-validation-benchmarks) compare handwritten C# and five validation libraries.
+- [Upgrade from 0.2.0](docs/zendiator.md#upgrade-from-zenvalidation-020) explains adapter versions and plan generation.

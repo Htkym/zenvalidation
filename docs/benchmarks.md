@@ -155,7 +155,7 @@ The [incremental generator test](../tests/ZenValidation.Generator.Tests/Generato
 
 ## Reproduce
 
-Run from the repository root. The current checkout includes topic benchmarks with [Zendiator 2.1.0](benchmarks-0.2.0.md). The 0.1.0 results above used the earlier development snapshot.
+Run from the repository root. For more recent topic benchmarks, see [ZenValidation 0.2.0 with Zendiator 2.1.0](benchmarks-0.2.0.md) and [ZenValidation 0.3.0 with Zendiator 2.2.0](benchmarks-0.3.0.md). The 0.1.0 results above used the earlier development snapshot.
 
 ```powershell
 dotnet build ZenValidation.slnx -c Release
