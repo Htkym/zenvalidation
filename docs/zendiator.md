@@ -1,11 +1,11 @@
 # Validate Zendiator CQRS requests and notifications in C#
 
 Install `ZenValidation.Zendiator` in the project that registers the mediator.
-The package includes the route analyzer and `ZenValidationModule`. It brings in ZenValidation and Zendiator 2.1.0.
+The package includes the route analyzer and `ZenValidationModule`. It brings in ZenValidation and Zendiator 2.2.0.
 Requests, streams and static notifications work without the dynamic topic package.
 
 ```sh
-dotnet add package ZenValidation.Zendiator --version 0.2.0
+dotnet add package ZenValidation.Zendiator --version 0.3.0
 dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0
 ```
 
@@ -47,6 +47,7 @@ public sealed partial class SubmitValidator : Validator<Submit>
 }
 ```
 
+Run `dotnet run` to see the validation message for a quantity of zero.
 Read the successful value with `TryGetValue(out int value)`. Reading `Value` can box a value type. A default `Validated<T>` has no case. The constructor rejects a null success or a failure with no errors.
 
 ## Choose a validation attribute
@@ -61,7 +62,12 @@ Read the successful value with `TryGetValue(out int value)`. Reading `Value` can
 
 Set `FailFast = true` to request the first error. Use `RuleSet = "create"` to select a named rule set. An asynchronous validator needs an asynchronous route.
 
-For a C# 15 response union on .NET 11, declare `public union Receipt(Accepted, ValidationFailed);`. Read the compact failure through `ValidationFailed.Result`. Accessing `Errors` creates and caches the dictionary. `ValidationFailed` implements `IValidationErrors`. Add `Zendiator.AspNetCore` 2.1.0 to map this case to HTTP 400 and advertise `HttpValidationProblemDetails` on the endpoint.
+[Install the optional editor actions](diagnostics.md#install-editor-fixes) to handle `ZVAL2002` and `ZVAL2003` when the analyzer can determine a compatible message attribute.
+Check whether callers expect a typed failure or an exception.
+
+For a C# 15 response union on .NET 11, declare `public union Receipt(Accepted, ValidationFailed);`.
+Read the compact failure through `ValidationFailed.Result`. Accessing `Errors` caches the dictionary and omits warnings and informational entries.
+`ValidationFailed` implements `IValidationErrors`. Add `Zendiator.AspNetCore` 2.2.0 to map this case to HTTP 400 and advertise `HttpValidationProblemDetails` on the endpoint.
 See the [HTTP response and endpoint metadata test](../tests/ZenValidation.Zendiator.Tests/HttpTests.cs).
 
 ## Share validation across handlers
@@ -74,7 +80,7 @@ Use immutable messages. Each handler receives the message that passed the common
 
 The generator also forwards direct calls to `Mediator.SendAll` and `Mediator.SendAllAsync` through that interface. This applies in the project that registers the mediator, when the argument has the exact request type. It covers named compositions and the span overload. Use `IZendiator` for delegates, dynamic dispatch, calls from other assemblies, and arguments that require type inference or conversion. Those concrete calls can repeat validation on each branch.
 
-## Use marker interfaces in Zendiator 2.1
+## Use marker interfaces in Zendiator 2.2
 
 Implement `IValidated` on a request with a `ValidationFailed` response case, or `IValidatedOrThrow` on a guarded request. Register the module in your composition.
 
@@ -87,7 +93,7 @@ The module skips messages with explicit validation attributes. Zendiator reads m
 
 ## Reuse a standalone validator
 
-Put `Order`, `Line` and `OrderValidator` from the [standalone example](../README.md#validate-a-collection-in-c) in a class library.
+Put `Order`, `Line` and `OrderValidator` from the [standalone example](getting-started.md#validate-an-order) in a class library.
 Add `using ZenValidation;` and reference only `ZenValidation` there. The library can call `OrderValidator.Validate(order)` directly.
 
 Reference that library from a console app with `ZenValidation.Zendiator` and the DI container.
@@ -130,19 +136,26 @@ public sealed partial class PlaceOrderValidator : Validator<PlaceOrder>
 
 The app prints `Order.Lines[1].Quantity`. The request validator reuses the same rules as the standalone call.
 
-## Validate dynamic topics in Zendiator 2.1
+## Validate dynamic topics in Zendiator 2.2
 
 Use [ZenValidation.Zendiator.PubSub](pubsub.md) for `TryPublish`, `PublishValidatedAsync` and publisher decorators.
 The two adapters are independent. Install both when a project needs the features of both.
 
+## Upgrade from ZenValidation 0.2.0
+
+Update installed ZenValidation packages to 0.3.0 and align direct Zendiator references with [Zendiator 2.2.0](https://github.com/Htkym/zendiator/blob/v2.2.0/docs/upgrading.md).
+Rebuild the projects that register validators and mediator routes.
+If you expose endpoints, review MVC handler templates and copied authorization attributes, especially `[AllowAnonymous]`.
+For a Markdown [validation plan](getting-started.md#inspect-the-validation-plan), enable `ZenValidationEmitPlan`.
+The mediator's execution plan uses a separate `ZendiatorEmitExecutionPlan` setting.
+
 ## Upgrade from ZenValidation 0.1.1
 
-For existing routes, update `ZenValidation.Zendiator` to 0.2.0.
-Align any direct references to Zendiator packages with [Zendiator 2.1.0](https://github.com/Htkym/zendiator/blob/v2.1.0/docs/upgrading.md) and rebuild the projects that generate routes.
-Keep `ZenValidation.Zendiator` 0.1.1 if the application must stay on Zendiator 2.0.
+Follow the [0.3.0 upgrade steps](#upgrade-from-zenvalidation-020).
+For dynamic topics, add `ZenValidation.Zendiator.PubSub` and keep the `ZenValidation.Zendiator.PubSub` namespace.
+Standalone validators can stay independent of Zendiator.
 
-If you used the local 2.1 preview, remove its package source and version overrides.
-Add `ZenValidation.Zendiator.PubSub` for dynamic topics. Its extension methods keep the `ZenValidation.Zendiator.PubSub` namespace.
-Standalone validators need no registration or package changes for Zendiator.
+If your application must remain on Zendiator 2.0, keep `ZenValidation.Zendiator` 0.1.1.
+For Zendiator 2.1, use `ZenValidation.Zendiator` 0.2.0.
 
 See the [native sample](../samples/ZenValidation.Zendiator.AotSmoke/Program.cs) and the [diagnostic reference](diagnostics.md).

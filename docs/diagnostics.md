@@ -2,7 +2,7 @@
 
 Search by diagnostic ID to find the failing rule, declaration or message route. Start with [the supported DSL](rules.md) and [Zendiator registration](zendiator.md).
 
-If generated methods are missing, check that the project references `ZenValidation` with analyzers enabled. Inspect `obj/ZenValidationPlan.md` after a successful build.
+If generated methods are missing, check that the project references `ZenValidation` with analyzers enabled. Use `dotnet build -p:ZenValidationEmitPlan=true` to [inspect the generated rule table](getting-started.md#inspect-the-validation-plan).
 
 | ID | Severity | What to change |
 | --- | --- | --- |
@@ -24,6 +24,34 @@ If generated methods are missing, check that the project references `ZenValidati
 | ZVAL2004 | Error | Return a response union or use a throwing attribute. |
 | ZVAL2005 | Warning | Remove public setters on messages validated once before fan-out. |
 | ZVAL2006 | Warning | Select one validation boundary for the same payload, including HTTP and mediator routes. |
+| ZVAL3001 | Info | Review the proposed conversion of a supported FluentValidation constructor to `DefineRules`. |
 
 The core generator ships with `ZenValidation`. The route analyzer ships with `ZenValidation.Zendiator`.
 Check [route setup](zendiator.md) for the settings that apply to the named composition.
+The optional editor package supplies the migration analyzer for `ZVAL3001`.
+
+## Install editor fixes
+
+Add this reference to the project that declares the validator or message. Keep the analyzer assets enabled.
+
+```xml
+<ItemGroup>
+  <PackageReference Include="ZenValidation.CodeFixes" Version="0.3.0" PrivateAssets="all" />
+</ItemGroup>
+```
+
+Apply one action at a time in a Roslyn editor. Review the preview before changing a route's failure contract.
+The package provides no Fix All action.
+
+| Diagnostic | Action |
+| --- | --- |
+| `ZVAL0001` | Add `partial` to eligible declarations, including enclosing types. |
+| `ZVAL0010` | Replace a constant `Matches` pattern with a `[GeneratedRegex]` method using `RegexOptions.None` and the same one-second timeout. |
+| `ZVAL2002` | Add a validation attribute to a local message with a single compatible validation mode. |
+| `ZVAL2003` | Replace an incompatible message attribute while preserving its arguments. |
+| `ZVAL3001` | [Move supported FluentValidation constructor rules](migrating-from-fluentvalidation.md#convert-a-validator-in-the-editor) into a partial validator. |
+
+For a `Validated<T>` response, the action can select `[ValidateInline]`.
+A response union that accepts `ValidationFailed` can use `[Validate]` or `[ValidateAsync]`.
+A throwing route can use `[ValidateOrThrow]` or `[ValidateAsyncOrThrow]`.
+If several validators match, or a synchronous route needs asynchronous validation, [configure the route manually](zendiator.md#choose-a-validation-attribute).

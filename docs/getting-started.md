@@ -1,25 +1,34 @@
 # Get started with ZenValidation in a C# console app
 
-Use the [install commands](../README.md#install) to create a .NET 10 or .NET 11 console app, then go to [the example](#validate-an-order).
-Choose `ZenValidation` for a standalone project. No mediator registration or DI container is required.
+Create a console app with C# 14 or later. Use `net10.0` in place of `net11.0` to target .NET 10.
+
+```sh
+dotnet new console -n Orders -f net11.0
+cd Orders
+dotnet add package ZenValidation --version 0.3.0
+```
+
+Skip to [Validate an order](#validate-an-order) to call the generated validator directly.
+The example needs no mediator or DI container.
 
 ## Build a local NuGet feed
 
 Use the .NET 11 SDK and the .NET 10 runtime. Keep nuget.org enabled for public dependencies.
-Run these commands from the checkout root to build the two core packages. They need no mediator or web framework.
+For a source checkout, run these commands from the repository root instead of installing from NuGet.org.
 
 ```powershell
 dotnet pack src/ZenValidation.Abstractions -c Release -o artifacts/packages
 dotnet pack src/ZenValidation -c Release -o artifacts/packages
 $feed = (Resolve-Path artifacts/packages).Path
 dotnet new console -n Orders -f net10.0 -o .local/Orders --no-restore
-dotnet add .local/Orders package ZenValidation --version 0.2.0 --no-restore
+dotnet add .local/Orders package ZenValidation --version 0.3.0 --no-restore
 dotnet restore .local/Orders "-p:RestoreAdditionalProjectSources=$feed"
 ```
 
 To try an adapter from this checkout, pack the corresponding project into the same feed.
 For example, run `dotnet pack src/ZenValidation.Zendiator.PubSub -c Release -o artifacts/packages` for dynamic topics.
 Use that package ID in the application project and restore with the same `RestoreAdditionalProjectSources` argument.
+Run `cd .local/Orders` before continuing.
 
 ## Validate an order
 
@@ -48,9 +57,28 @@ public sealed partial class OrderValidator : Validator<Order>
 }
 ```
 
-Run `dotnet run --project .local/Orders --no-restore`. Expect `Lines[1].Quantity POSITIVE`.
+Run `dotnet run --no-restore` from the console project. Expect `Lines[1].Quantity POSITIVE`.
 Change `new(0)` to `new(1)`. The same program should print nothing.
-Open `.local/Orders/obj/ZenValidationPlan.md` to inspect each rule and its input fields.
+
+## Inspect the validation plan
+
+Inspect the XML summary on a generated validation method to see rule names and member paths.
+Read `ValidationError.Message` for the actual failure text.
+The generator marks `AppendErrors` and helpers ending in `Static` with `EditorBrowsableState.Never` to keep them out of editor suggestions.
+To save the rule table, run `dotnet build -p:ZenValidationEmitPlan=true` or add this setting to the project file.
+
+```xml
+<PropertyGroup>
+  <ZenValidationEmitPlan>true</ZenValidationEmitPlan>
+</PropertyGroup>
+```
+
+Open `obj/ZenValidationPlan.md`. Each row identifies the validator, model, mode, property, rule and fields the rule reads.
+By default the build generates validation code in memory and leaves the report disabled.
+
+For `<TargetFrameworks>net10.0;net11.0</TargetFrameworks>`, a Release build writes the first target's report to `obj/ZenValidationPlan.md`.
+Find the second at `obj/Release/net11.0/ZenValidationPlan.md`. Each subsequent target uses its own intermediate directory.
+Clean the matching configuration or build with the setting disabled to remove its report.
 
 ## Choose a return type
 
@@ -71,7 +99,8 @@ Never persist an ID across processes or use it as a stable wire code. Use `Error
 
 ## Register validators
 
-For this example, run `dotnet add .local/Orders package Microsoft.Extensions.DependencyInjection --version 10.0.0` from the checkout root. Use version `11.0.0` for a .NET 11 project.
+In the console project, run `dotnet add package Microsoft.Extensions.DependencyInjection --version 11.0.0`. Use version `10.0.0` for .NET 10.
+For a local package feed, append `--no-restore` to the install command. Run `dotnet restore "-p:RestoreAdditionalProjectSources=$feed"` in the console project.
 Put the following statements before the type declarations and add `using Microsoft.Extensions.DependencyInjection;`.
 
 ```csharp
@@ -103,10 +132,12 @@ Choose the package for the application that calls the validator.
 | Dynamic topic publishers and subscribers | [ZenValidation.Zendiator.PubSub](pubsub.md) |
 | Minimal APIs or Blazor forms | [ZenValidation.AspNetCore or ZenValidation.Blazor](blazor-aspnetcore.md) |
 
-The Zendiator adapters use the published 2.1.0 packages. Each works independently.
+The Zendiator adapters use the published 2.2.0 packages. Each works independently.
 Use both for [forwarded notifications](pubsub.md#forward-mediator-notifications) that need both validation APIs.
 
 ## Run native binaries
+
+Run the smoke test script from the repository root.
 
 Install a native linker and the .NET Native AOT prerequisites for the target platform.
 Use `pwsh -NoProfile -File scripts/Test-NativeAot.ps1` on Windows x64.
