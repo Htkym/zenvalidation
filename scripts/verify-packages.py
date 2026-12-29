@@ -25,6 +25,10 @@ packages = {
         "buildTransitive/ZenValidationModule.cs",
     ],
     "ZenValidation.Zendiator.PubSub": [],
+    "ZenValidation.CodeFixes": [
+        "analyzers/dotnet/cs/ZenValidation.CodeFixes.Analyzers.dll",
+        "analyzers/dotnet/cs/ZenValidation.CodeFixes.dll",
+    ],
 }
 
 
@@ -33,11 +37,12 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-files = [feed / f"{name}.{version}.{ext}" for name in packages for ext in ("nupkg", "snupkg")]
+files = [feed / f"{name}.{version}.{ext}" for name in packages for ext in ("nupkg", "snupkg")
+         if name != "ZenValidation.CodeFixes" or ext == "nupkg"]
 unexpected = set(feed.glob("*nupkg")) ^ set(files)
 require(not unexpected, f"Missing or unexpected release artifacts: {unexpected}")
 for name, assets in packages.items():
-    with ZipFile(feed / f"{name}.{version}.nupkg") as package, ZipFile(feed / f"{name}.{version}.snupkg") as symbols:
+    with ZipFile(feed / f"{name}.{version}.nupkg") as package:
         metadata = ElementTree.fromstring(package.read(f"{name}.nuspec")).find("{*}metadata")
         for key, expected in (("id", name), ("version", version), ("license", "MIT"), ("readme", "README.md")):
             require(metadata.findtext(f"{{*}}{key}") == expected, f"{name} has incorrect {key}")
@@ -47,10 +52,17 @@ for name, assets in packages.items():
         build_assets = {f for f in package.namelist() if f.startswith(("analyzers/", "buildTransitive/"))}
         require(set(assets) == build_assets, f"Unexpected build assets for {name}: {build_assets ^ set(assets)}")
 
+        if name == "ZenValidation.CodeFixes":
+            require(metadata.findtext("{*}developmentDependency") == "true", "Mark the editor package as development-only")
+            require(not metadata.findall(".//{*}dependency"), "Editor dependencies must stay private")
+            require(not any(n.startswith(("lib/", "ref/", "runtimes/")) for n in package.namelist()),
+                    "The editor package must not expose runtime assets")
+            continue
         for framework, web in (("net10.0", "10.0.16"), ("net11.0", "11.0.0")):
             base = f"lib/{framework}/{name}"
             require(base + ".dll" in package.namelist(), f"{name} is missing {framework}")
-            pdb = symbols.read(base + ".pdb")
+            with ZipFile(feed / f"{name}.{version}.snupkg") as symbols:
+                pdb = symbols.read(base + ".pdb")
             require(pdb.startswith(b"BSJB") and source in pdb, f"{base}.pdb lacks Source Link for HEAD")
             group = metadata.find(f"{{*}}dependencies/{{*}}group[@targetFramework='{framework}']")
             require(group is not None, f"{base} lacks its dependency group")
@@ -69,4 +81,4 @@ for name, assets in packages.items():
 
 manifest = "".join(f"{sha256(file.read_bytes()).hexdigest()}  {file.name}\n" for file in files)
 (feed / "SHA256SUMS").write_text(manifest, encoding="utf-8", newline="\n")
-print(f"Verified {len(packages)} package and symbol pairs at {commit}")
+print(f"Verified {len(packages)} packages and {len(files) - len(packages)} symbol packages at {commit}")
