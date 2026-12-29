@@ -52,7 +52,7 @@ public sealed partial class OrderValidator : Validator<Order>
 ```
 
 `Lines[1].Quantity POSITIVE` と表示されます。`new(0)` を `new(1)` に変えると検証に成功します。
-添字付きのパスは `PropertyPath` を読み取るときに組み立てます。エラーの種類を判別するだけなら `ErrorCode` を使えます。
+添字付きのパスは `PropertyPath` の読み取り時に組み立てます。エラーの種類を判別するだけなら `ErrorCode` で十分です。
 
 ## 用途別の API
 
@@ -63,7 +63,7 @@ public sealed partial class OrderValidator : Validator<Order>
 | すべてのエラーと対象パスを取得する | [`OrderValidator.Validate(order)`](docs/getting-started.md#choose-a-return-type) |
 | 用意した `Span<ValidationToken>` に失敗を書き込む | [`OrderValidator.ValidateTokens(order, destination)`](docs/getting-started.md#choose-a-return-type) |
 | データベースや外部サービスに問い合わせる | [`MustAsync` と `IAsyncValidator<T>.ValidateAsync`](docs/rules.md#await-external-checks) |
-| 編集した項目と依存先を再検証する | [`ValidationSession<T>.ValidateFieldChanged`](docs/rules.md#revalidate-a-form) |
+| 編集した項目と、その値に依存する項目を再検証する | [`ValidationSession<T>.ValidateFieldChanged`](docs/rules.md#revalidate-a-form) |
 | DI コンテナーに登録する | [`services.AddZenValidation()`](docs/getting-started.md#register-validators) |
 
 条件分岐、ルールセット、カスケード、子バリデーター、メッセージの指定方法は[検証規則の一覧](docs/rules.md)にまとめています。
@@ -83,7 +83,7 @@ public sealed partial class OrderValidator : Validator<Order>
 
 ## Zendiator 2.2 と連携する
 
-[共通の検証規則を定義するプロジェクト](docs/zendiator.md#reuse-a-standalone-validator)では `ZenValidation` だけを参照します。アプリ側では、使う機能に応じてパッケージを選びます。どちらを選んでも `ZenValidation` が一緒に入ります。
+[共通の検証規則を定義するプロジェクト](docs/zendiator.md#reuse-a-standalone-validator)では `ZenValidation` だけを参照します。アプリ側では使う機能に応じてパッケージを選んでください。どちらも `ZenValidation` を依存関係に含みます。
 
 - **要求や静的な通知を検証する場合**は `ZenValidation.Zendiator` を追加し、`AddZenValidation()` と `AddZendiator()` を呼びます。マーカーインターフェイスでルールを適用するには `AddZendiator(c => c.AddModule<ZenValidationModule>())` を使います。
 - **動的なトピックだけを使う場合**は `ZenValidation.Zendiator.PubSub` を追加し、`AddZendiatorPubSub()` でトピックを登録します。`TryPublish` や `PublishValidatedAsync` にバリデーターを渡せます。`Zendiator.PubSub` の依存関係で Zendiator 本体も入りますが、`ZenValidation.Zendiator` の追加や `AddZendiator()` の呼び出しは不要です。
@@ -95,13 +95,15 @@ public sealed partial class OrderValidator : Validator<Order>
 
 その場で一度だけ使う単純な判定には、直接条件式を書けます。エラーパスや項目間の依存関係を扱う場合、複数のエンドポイントで同じ規則を使う場合に ZenValidation が役立ちます。
 
-`DefineRules` 内の分岐や繰り返しには `When`、`RuleSet`、`ForEach` を使います。未対応の文は `ZVAL0002` で検出します。ZenValidation は実行時に式木を解釈しません。全バリデーターを一括で設定するオプションもありません。多言語対応には、アプリ側でエラーコードに応じたメッセージを用意してください。OpenAPI に反映した正規表現は、クライアント側でも利用できるか確認してください。
+`DefineRules` 内の分岐や繰り返しには `When`、`RuleSet`、`ForEach` を使います。未対応の文は `ZVAL0002` で検出します。ZenValidation は実行時に式木を解釈しません。全バリデーターを一括で設定するオプションもありません。多言語対応にはアプリ側でエラーコードに応じたメッセージを用意してください。OpenAPI に反映した正規表現は、クライアント側でも利用できるか確認してください。
 
 ## 性能比較
 
-注文の検証で合否、エラー数、プロパティパスが一致することを確認しました。表は **1 回あたりの平均時間 / マネージドメモリの割り当て量の中央値** です。どの実装も全エラーを集め、呼び出し側は件数を読み取ります。手書きの C# はエラーをリストに格納します。
+9 種類の注文を使い、各実装の合否、エラー数、プロパティパスが一致することを確認しました。どの実装もすべてのエラーを集め、呼び出し側は件数を読み取ります。手書きの C# ではエラーをリストに格納します。
 
-Windows 11 x64、Intel Core Ultra 7 258V の論理 CPU 0〜3、Release ビルドで測定しました。各入力でプロセスを 6 回、平坦なモデルの正常入力では 30 回起動しました。ウォームアップ後に実行順を交互に入れ替え、各プロセスで 8 ペアずつ測定しました。9 種類の入力と 6 つの比較対象を 2 ランタイムで組み合わせた全 108 比較で、ZenValidation は平均時間と中央値が最短でした。割り当て量も同率を含めて最小でした。
+表の各セルには、1 回あたりの平均時間とマネージドメモリの割り当て量の中央値を示しています。比較対象は手書きの C# と 5 つのライブラリです。両ランタイムを合わせた 108 通りの比較すべてで、ZenValidation は処理時間が平均・中央値ともに最短で、割り当て量も同率を含めて最小でした。
+
+測定環境は Windows 11 x64、Intel Core Ultra 7 258V の論理 CPU 0〜3、Release ビルドです。入力ごとにプロセスを 6 回起動し、平坦なモデルの正常入力だけは 30 回に増やしました。各プロセスでウォームアップを済ませてから実行順を交互に入れ替え、8 ペアずつ測定しています。
 
 ### .NET 10.0.16
 
