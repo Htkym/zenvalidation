@@ -349,19 +349,18 @@ public readonly struct ValidationResult
     }
 
     public IReadOnlyDictionary<string, string[]> ToDictionary(bool includeWarnings = false)
+        => IsValid ? EmptyDictionary.Instance : BuildDictionary(includeWarnings);
+
+    private IReadOnlyDictionary<string, string[]> BuildDictionary(bool includeWarnings)
     {
-        if (IsValid)
-            return EmptyDictionary.Instance;
         Dictionary<string, List<string>>? temp = null;
         foreach (var err in this)
         {
             if (!includeWarnings && err.Severity != ValidationSeverity.Error)
                 continue;
             temp ??= new(Count, StringComparer.Ordinal);
-            var path = err.PropertyPath;
-            if (!temp.TryGetValue(path, out var list))
-                temp[path] = list = new List<string>(1);
-            list.Add(err.Message);
+            ref var list = ref CollectionsMarshal.GetValueRefOrAddDefault(temp, err.PropertyPath, out _);
+            (list ??= new(1)).Add(err.Message);
         }
         if (temp is null)
             return EmptyDictionary.Instance;
