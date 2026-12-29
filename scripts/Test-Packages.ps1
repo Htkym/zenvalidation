@@ -69,7 +69,16 @@ $di
         $unexpected = $libraries -like "$excluded/*"
         if ($unexpected) { throw "$Package restored an unrelated package: $unexpected" }
     }
-    if (!(Test-Path "$app/obj/ZenValidationPlan.md")) { throw "Missing validation plan for $Package" }
+    if (Get-ChildItem "$app/obj" -Recurse -Filter ZenValidationPlan.md) { throw "Unexpected validation plan for $Package" }
+    if ($Package -eq "ZenValidation") {
+        if (Get-ChildItem "$app/obj" -Recurse -Filter ZenValidation.Plan.g.cs) { throw "Default build emitted source" }
+        dotnet build "$app/Example.csproj" -c Release --no-restore -p:ZenValidationEmitPlan=true
+        foreach ($path in "obj/ZenValidationPlan.md", "obj/Release/net11.0/ZenValidationPlan.md") {
+            if (!(Select-String -LiteralPath "$app/$path" -SimpleMatch "Quantity" -Quiet)) { throw "Missing validation plan at $path" }
+        }
+        dotnet clean "$app/Example.csproj" -c Release
+        if (Get-ChildItem "$app/obj" -Recurse -Filter ZenValidationPlan.md) { throw "Stale validation plan" }
+    }
 }
 
 function Copy-PackageConsumer([string]$Source, [string[]]$Packages) {

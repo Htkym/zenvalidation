@@ -1,15 +1,42 @@
 <Project>
-  <Target Name="_ZenValidationWritePlan" AfterTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true' and '$(CompilerGeneratedFilesOutputPath)' != ''">
+  <Target Name="_ZenValidationPlanPath" BeforeTargets="CoreCompile;CoreClean" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <_ZenValidationReport>$(BaseIntermediateOutputPath)ZenValidationPlan.md</_ZenValidationReport>
+      <_ZenValidationReport Condition="'$(TargetFrameworks)' != '' and '$(TargetFramework)' != '$(TargetFrameworks.Split(`;`)[0])'">$(IntermediateOutputPath)ZenValidationPlan.md</_ZenValidationReport>
+    </PropertyGroup>
+  </Target>
+  <ItemGroup Condition="'$(CompilerGeneratedFilesOutputPath)' != ''">
+    <Compile Remove="$(CompilerGeneratedFilesOutputPath)/*/*/*.cs" />
+  </ItemGroup>
+  <Target Name="_ZenValidationCleanPlan" BeforeTargets="CoreClean" DependsOnTargets="_ZenValidationPlanPath" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Delete Files="$(_ZenValidationReport)" Condition="Exists('$(_ZenValidationReport)')" />
+  </Target>
+  <Target Name="_ZenValidationRemoveDisabledPlan" AfterTargets="CoreCompile" DependsOnTargets="_ZenValidationCleanPlan"
+          Condition="'$(ZenValidationEmitPlan)' != 'true' and Exists('$(_ZenValidationReport)')" />
+  <Target Name="_ZenValidationPrepareGeneratedFiles" BeforeTargets="CreateCompilerGeneratedFilesOutputPath;CoreCompile"
+          Condition="'$(ZenValidationEmitPlan)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+      <CompilerGeneratedFilesOutputPath Condition="'$(CompilerGeneratedFilesOutputPath)' == ''">$(IntermediateOutputPath)generated</CompilerGeneratedFilesOutputPath>
+    </PropertyGroup>
+    <MakeDir Directories="$(CompilerGeneratedFilesOutputPath)" />
+  </Target>
+  <Target Name="_ZenValidationWritePlan" AfterTargets="CoreCompile"
+          Condition="'$(ZenValidationEmitPlan)' == 'true' and '$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
-      <_ZenPlan Include="$(CompilerGeneratedFilesOutputPath)/ZenValidation.SourceGenerator/**/ZenValidation.Plan.g.cs" />
+      <_ZenValidationPlans Include="$(CompilerGeneratedFilesOutputPath)/ZenValidation.SourceGenerator/**/ZenValidation.Plan.g.cs" />
     </ItemGroup>
-    <ReadLinesFromFile File="%(_ZenPlan.Identity)" Condition="'@(_ZenPlan)' != ''">
-      <Output TaskParameter="Lines" ItemName="_ZenLines" />
+    <ReadLinesFromFile File="%(_ZenValidationPlans.Identity)" Condition="'@(_ZenValidationPlans)' != ''">
+      <Output TaskParameter="Lines" ItemName="_ZenValidationPlanLines" />
     </ReadLinesFromFile>
     <ItemGroup>
-      <_ZenLines Remove="#if false;#endif" />
+      <_ZenValidationPlanLines Remove="#if false;#endif" />
     </ItemGroup>
-    <WriteLinesToFile File="$(BaseIntermediateOutputPath)ZenValidationPlan.md" Lines="@(_ZenLines)"
-                      Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_ZenPlan)' != ''" />
+    <Delete Files="$(_ZenValidationReport)" Condition="'@(_ZenValidationPlanLines)' == '' and Exists('$(_ZenValidationReport)')" />
+    <WriteLinesToFile File="$(_ZenValidationReport)" Lines="@(_ZenValidationPlanLines)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" Condition="'@(_ZenValidationPlanLines)' != ''" />
+    <ItemGroup Condition="'@(_ZenValidationPlanLines)' != ''">
+      <FileWrites Include="$(_ZenValidationReport)" />
+    </ItemGroup>
   </Target>
 </Project>
