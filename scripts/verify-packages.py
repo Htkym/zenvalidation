@@ -60,8 +60,8 @@ for name, assets in packages.items():
                 "ZenValidation": {"ZenValidation.Abstractions": version},
                 "ZenValidation.AspNetCore": {"ZenValidation": version, "Microsoft.AspNetCore.OpenApi": web},
                 "ZenValidation.Blazor": {"ZenValidation": version, "Microsoft.AspNetCore.Components.Forms": web},
-                "ZenValidation.Zendiator": {"ZenValidation": version, "Zendiator": "2.1.0"},
-                "ZenValidation.Zendiator.PubSub": {"ZenValidation": version, "Zendiator.PubSub": "2.1.0"},
+                "ZenValidation.Zendiator": {"ZenValidation": version, "Zendiator": "2.2.0"},
+                "ZenValidation.Zendiator.PubSub": {"ZenValidation": version, "Zendiator.PubSub": "2.2.0"},
             }
             if framework == "net10.0":
                 expected["ZenValidation"]["Microsoft.Extensions.DependencyInjection.Abstractions"] = "10.0.0"

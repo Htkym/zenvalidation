@@ -33,6 +33,29 @@ public sealed record Contact(string Email);
 public class AllocationTests
 {
     [Fact]
+    public void FilteredWarningsAndInformationDoNotAllocate()
+    {
+        int id = ValidationDescriptorRegistry.RegisterBlock([
+            new(1, "Amount", "Amount", "Low", "Low amount", severity: ValidationSeverity.Warning),
+            new(1, "Amount", "Amount", "Limit", "Limit", severity: ValidationSeverity.Info)]);
+        var result = ValidationResult.FromTokens(new(id), [new(id + 1)]);
+        Check(() => result.ToDictionary().Count, 0, 0);
+        Assert.Same(ValidationResult.Valid.ToDictionary(), result.ToDictionary());
+        Assert.Equal(["Low amount", "Limit"], result.ToDictionary(includeWarnings: true)["Amount"]);
+    }
+
+    [Fact]
+    public void TwoIndicesAllocateOnlyThePathString()
+    {
+        int id = ValidationDescriptorRegistry.RegisterBlock([
+            new(1, "Quantity", "Rows[{0}].Lines[{1}].Quantity", "Required", "Missing", 2)]);
+        var error = ValidationResult.FromToken(new(id, 123, 45))[0];
+        const string expected = "Rows[123].Lines[45].Quantity";
+        Assert.Equal(expected, error.PropertyPath);
+        Check(() => error.PropertyPath.Length, expected.Length, 80);
+    }
+
+    [Fact]
     public void GeneratedResultAndCallerBuffersHaveExactCosts()
     {
         var good = new Cart("OK", 10, 0, [new(1, 10), new(1, 10), new(1, 10)]);
@@ -100,8 +123,10 @@ public class AllocationTests
     private static void Check(Func<int> run, int expected, int bytes)
     {
         const int iterations = 10000;
+        int warmup = 0;
         for (int i = 0; i < iterations; i++)
-            run();
+            warmup += run();
+        Assert.Equal(expected * iterations, warmup);
         var before = GC.GetAllocatedBytesForCurrentThread();
         int count = 0;
         for (int i = 0; i < iterations; i++)

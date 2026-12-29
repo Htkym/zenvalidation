@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace ZenValidation;
 
@@ -70,6 +71,7 @@ public sealed class ValidationRuleDescriptor
     {
         get;
     }
+    internal CompositeFormat IndexedPathFormat => field ??= CompositeFormat.Parse(PathTemplate);
     public string PathPrefix
     {
         get;
@@ -198,7 +200,7 @@ public readonly struct ValidationError
             if (d.PathArity == 1)
                 return $"{d.PathPrefix}[{_token.Index0}]{d.PathSuffix}";
             if (d.PathArity == 2)
-                return string.Format(d.PathTemplate, _token.Index0, _token.Index1);
+                return string.Format(null, d.IndexedPathFormat, _token.Index0, _token.Index1);
             if (_token.DynamicSlot >= 0 && _dynamic?.DeepIndices is { } deep &&
                 (uint)_token.DynamicSlot < (uint)deep.Length && deep[_token.DynamicSlot] is { } indices)
             {
@@ -347,19 +349,21 @@ public readonly struct ValidationResult
     }
 
     public IReadOnlyDictionary<string, string[]> ToDictionary(bool includeWarnings = false)
+        => IsValid ? EmptyDictionary.Instance : BuildDictionary(includeWarnings);
+
+    private IReadOnlyDictionary<string, string[]> BuildDictionary(bool includeWarnings)
     {
-        if (IsValid)
-            return EmptyDictionary.Instance;
-        var temp = new Dictionary<string, List<string>>(Count, StringComparer.Ordinal);
+        Dictionary<string, List<string>>? temp = null;
         foreach (var err in this)
         {
             if (!includeWarnings && err.Severity != ValidationSeverity.Error)
                 continue;
-            var path = err.PropertyPath;
-            if (!temp.TryGetValue(path, out var list))
-                temp[path] = list = new List<string>(1);
-            list.Add(err.Message);
+            temp ??= new(Count, StringComparer.Ordinal);
+            ref var list = ref CollectionsMarshal.GetValueRefOrAddDefault(temp, err.PropertyPath, out _);
+            (list ??= new(1)).Add(err.Message);
         }
+        if (temp is null)
+            return EmptyDictionary.Instance;
         var result = new Dictionary<string, string[]>(temp.Count, StringComparer.Ordinal);
         foreach (var pair in temp)
             result[pair.Key] = pair.Value.ToArray();

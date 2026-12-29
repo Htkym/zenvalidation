@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using ZenValidation.SourceGenerator;
 
 namespace ZenValidation.Generator.Tests;
@@ -58,6 +59,28 @@ public class GeneratorTests(ITestOutputHelper output)
             number == 10 ? DiagnosticSeverity.Info : DiagnosticSeverity.Error, diagnostic.Severity);
         if (diagnostic.Severity == DiagnosticSeverity.Error && number != 6)
             Assert.DoesNotContain(result.GeneratedTrees, t => t.FilePath.EndsWith("Sample.g.cs", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("NotNull", "Continue")]
+    [InlineData("NotEmpty", "Stop")]
+    public void OnlyOmitNullChecksAfterAnUnconditionalExit(string required, string cascade)
+    {
+        var compilation = Compile($$"""
+            rules.For(m => m.Code).{{required}}().MinLength(2).MaxLength(5).Length(2, 5).Matches("X").Cascade(CascadeMode.{{cascade}});
+            """);
+        var trees = CSharpGeneratorDriver.Create(new ZenValidationGenerator())
+            .RunGenerators(compilation, TestContext.Current.CancellationToken).GetRunResult().GeneratedTrees;
+        var methods = trees.SelectMany(t => t.GetRoot(TestContext.Current.CancellationToken).DescendantNodes())
+            .OfType<MethodDeclarationSyntax>().Where(m => m.Body != null).ToArray();
+        foreach (string name in new[] { "__IsValid", "__Validate", "ValidateFirst" })
+        {
+            var method = Assert.Single(methods, m => m.Identifier.ValueText == name);
+            if (name.StartsWith("__", StringComparison.Ordinal))
+                Assert.Single(method.ParameterList.Parameters);
+            var guards = method.DescendantNodes().OfType<UnaryPatternSyntax>();
+            Assert.Equal(name == "__Validate" && cascade == "Continue" ? 4 : 0, guards.Count());
+        }
     }
 
     [Fact]

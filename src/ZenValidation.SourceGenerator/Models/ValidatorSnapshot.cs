@@ -13,7 +13,7 @@ internal sealed record ValidatorSnapshot(
 
     public static ValidatorSnapshot Create(ValidatorDefinition d, bool referenceModel)
     {
-        var rules = new EquatableArray<RuleModel>(d.Rules.Select(r => new RuleModel(r.Id, r.Name, r.Condition, r.Code, r.Message,
+        var rules = new EquatableArray<RuleModel>(d.Rules.Select(r => new RuleModel(r.Id, r.Name, r.Condition, r.SkipNull, r.Code, r.Message,
             r.Dynamic, r.Severity, r.Group.Root, r.Group.Member, r.Group.Path, r.Group.Indices.Length, new(r.Constraints))));
 
         GroupModel GroupSnapshot(Group g) => new(g.Value, g.ValueExpression, g.Path, g.Root, g.Stop, g.RuleSet, new(g.Indices),
@@ -32,8 +32,10 @@ internal sealed record GroupModel(string Value, string ValueExpression, string P
     EquatableArray<string> Indices, EquatableArray<string> Conditions, EquatableArray<int> Reads, EquatableArray<StepModel> Steps);
 internal sealed record StepModel(RuleModel? Rule, LoopModel? Loop, Child? Child);
 internal sealed record LoopModel(string Index, string Kind, bool Guard, string Type, string Element, EquatableArray<GroupModel> Groups);
-internal sealed record RuleModel(int Id, string Name, string Condition, string Code, string Message, string? Dynamic, int Severity,
+internal sealed record RuleModel(int Id, string Name, string Condition, bool SkipNull, string Code, string Message, string? Dynamic, int Severity,
     int Root, string Member, string Path, int Arity, EquatableArray<KeyValuePair<string, string>> Constraints)
 {
     public bool Async => Name == "MustAsync";
+    public bool RequiresValue => Name is "NotNull" or "NotEmpty";
+    public string Test(string value, bool nonNull) => SkipNull && !nonNull ? $"{value} is not null && {Condition}" : Condition;
 }

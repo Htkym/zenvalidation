@@ -16,11 +16,12 @@ internal sealed partial class DslParser
         var nullable = property is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
         var type = nullable ? ((INamedTypeSymbol)property).TypeArguments[0] : property;
         var value = nullable ? v + ".Value" : v;
-        var guarded = name == "Email" && g.Stop && g.Steps.Any(s => s.Rule?.Name == "NotNull" ||
-            (s.Rule?.Name == "NotEmpty" && property.SpecialType == SpecialType.System_String));
-        var guard = !guarded && (nullable || type.IsReferenceType) ? v + " is not null && " : "";
+        var guard = nullable || type.IsReferenceType ? v + " is not null && " : "";
         var id = _definition.Rules.Count;
-        Rule Make(string condition, string description) => new(id, g, name, condition, $"'{g.Member}' {description}.");
+        Rule Make(string condition, string description, bool skipNull = false) => new(id, g, name, condition, $"'{g.Member}' {description}.")
+        {
+            SkipNull = skipNull && (nullable || type.IsReferenceType)
+        };
         switch (name)
         {
             case "Null":
@@ -51,17 +52,17 @@ internal sealed partial class DslParser
                 var max = name == "MinLength" ? int.MaxValue : Integer(Arg(call, name == "Length" ? 1 : 0));
                 if (min < 0 || max < min)
                     throw new Unsupported(5, call);
-                var test = min == 0 ? $"{v}.Length > {max}" : max == int.MaxValue ? $"{v}.Length < {min}" :
-                    $"unchecked((uint)({v}.Length - {min})) > {max - min}U";
-                var length = Make(guard + test, min == 0 ? $"must be {max} characters or fewer" :
-                    max == int.MaxValue ? $"must have at least {min} characters" : $"must have between {min} and {max} characters");
+                var test = min == 0 ? $"{v}!.Length > {max}" : max == int.MaxValue ? $"{v}!.Length < {min}" :
+                    $"unchecked((uint)({v}!.Length - {min})) > {max - min}U";
+                var length = Make(test, min == 0 ? $"must be {max} characters or fewer" :
+                    max == int.MaxValue ? $"must have at least {min} characters" : $"must have between {min} and {max} characters", skipNull: true);
                 if (min > 0)
                     length.Constraints["MinLength"] = min.ToString(CultureInfo.InvariantCulture);
                 if (max < int.MaxValue)
                     length.Constraints["MaxLength"] = max.ToString(CultureInfo.InvariantCulture);
                 return length;
             case "Email":
-                var email = Make(guard + $"!global::ZenValidation.Internal.ZenTextRules.IsValidEmail({v})", "is not a valid email address");
+                var email = Make($"!global::ZenValidation.Internal.ZenTextRules.IsValidEmail({v})", "is not a valid email address", skipNull: true);
                 email.Constraints["Format"] = "\"email\"";
                 return email;
             case "Matches":
@@ -80,7 +81,7 @@ internal sealed partial class DslParser
                 }
                 else
                     regex = Helper(Arg(call));
-                var match = Make(guard + $"!{regex}.IsMatch({v}.AsSpan())", "has an invalid format");
+                var match = Make($"!{regex}.IsMatch({v}.AsSpan())", "has an invalid format", skipNull: true);
                 if (pattern != null)
                     match.Constraints["Pattern"] = Quote(pattern);
                 return match;

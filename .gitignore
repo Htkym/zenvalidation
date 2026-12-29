@@ -83,6 +83,8 @@ dlldata.c
 # Local-only work (not published): raw benchmark runs, internal plans,
 # dev-only scripts and configs.
 .local/
+.codex/
+.sharpdeps/
 
 # Benchmark Results
 BenchmarkDotNet.Artifacts/

@@ -46,6 +46,7 @@ internal sealed class Rule(int id, Group group, string name, string condition, s
     public Group Group => group;
     public string Name { get; } = name;
     public string Condition => condition;
+    public bool SkipNull;
     public string Code = name;
     public string Message = message;
     public string? Dynamic;

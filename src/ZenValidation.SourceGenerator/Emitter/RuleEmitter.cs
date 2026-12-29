@@ -29,10 +29,9 @@ internal sealed partial class ValidatorEmitter
             var conditions = new List<string>();
             if (g.Indices.Count == 0 && mode is Mode.Sync or Mode.Async or Mode.Preflight or Mode.FilteredBits)
                 conditions.Add(Mask(g.Root, "mask"));
-            var scoped = d.Key == null && AllGroups(d.Groups).Any(x => x.RuleSet != null);
             var selected = $"(ruleSet == {(g.RuleSet == null ? "null" : DslParser.Quote(g.RuleSet))} || ruleSet == \"*\")";
             var nestedSets = steps.Any(s => s.Loop != null);
-            if (scoped && !nestedSets)
+            if (_hasRuleSets && !nestedSets)
                 conditions.Add(selected);
             var track = g.Stop && g.Steps.Any(s => Include(s, Mode.Preflight)) && g.Steps.Any(s => Include(s, Mode.Async));
             var key = $"{g.Value.Substring(1)}, [{string.Join(", ", g.Indices)}]";
@@ -53,20 +52,26 @@ internal sealed partial class ValidatorEmitter
             };
             if (cascade || track && mode == Mode.Preflight)
                 Line($"var before{g.Value} = {count};");
+            bool nonNull = false;
             for (int i = 0; i < steps.Length; i++)
             {
                 var step = steps[i];
                 if (cascade && i > 0)
                     Line($"if ({count} == before{g.Value}) {{");
-                if (scoped && nestedSets && step.Loop == null)
+                if (_hasRuleSets && nestedSets && step.Loop == null)
                     Line($"if ({selected}) {{");
                 if (step.Loop != null)
                     WriteLoop(g, step.Loop, mode);
                 else if (step.Child != null)
                     WriteChild(g, step.Child, mode);
                 else
-                    WriteRule(g, step.Rule!, mode);
-                if (scoped && nestedSets && step.Loop == null)
+                {
+                    var rule = step.Rule!;
+                    WriteRule(g, rule, mode, nonNull);
+                    if (g.Stop || mode is Mode.Boolean or Mode.First)
+                        nonNull |= rule.RequiresValue;
+                }
+                if (_hasRuleSets && nestedSets && step.Loop == null)
                     Line("}");
                 if (cascade && i > 0)
                     Line("}");
@@ -106,7 +111,7 @@ internal sealed partial class ValidatorEmitter
         else
             Line($"if ({v} is not null) {{");
         if (mode == Mode.Bits)
-            Line($"if ({v}.Length > {(128 - _prefix) / _stride}) return __Wide({Arguments}, {v}, failures{(d.Key == null ? ", ruleSet" : "")});");
+            Line($"if ({v}.Length > {(128 - _prefix) / _stride}) return __Wide({Arguments}, {v}, failures{RuleSetArgument});");
         if (loop.Kind == "Enumerable")
         {
             Line($"int {i} = -1; foreach (var {item} in {v}) {{ ++{i};");
@@ -149,9 +154,9 @@ internal sealed partial class ValidatorEmitter
         Line("}");
     }
 
-    private void WriteRule(GroupModel g, RuleModel rule, Mode mode)
+    private void WriteRule(GroupModel g, RuleModel rule, Mode mode, bool nonNull)
     {
-        var condition = rule.Condition;
+        var condition = rule.Test(g.Value, nonNull);
         if (rule.Async)
         {
             Line("cancellationToken.ThrowIfCancellationRequested();");
