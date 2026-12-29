@@ -183,10 +183,12 @@ internal sealed partial class DslParser
                 "System.Collections.Generic.IReadOnlyCollection<T>" or "System.Collections.ICollection");
         if (collection == null)
             return null;
-        if (type.TypeKind == TypeKind.Interface || named.FindImplementationForInterfaceMember(collection.GetMembers("Count")[0])
-            is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, Name: "Count" })
-            return value + ".Count";
-        return $"(({collection.ToDisplayString(CollectionTypeFormat)}){value}).Count";
+        var owner = named.FindImplementationForInterfaceMember(collection.GetMembers("Count")[0])
+            is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, Name: "Count" } property
+            ? property.ContainingType : collection;
+        return SymbolEqualityComparer.Default.Equals(type, owner)
+            ? value + ".Count"
+            : $"(({owner.ToDisplayString(CollectionTypeFormat)}){value}).Count";
     }
 
     private static string Empty(ITypeSymbol type, string value, string? count)

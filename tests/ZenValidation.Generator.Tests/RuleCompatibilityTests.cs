@@ -31,8 +31,82 @@ public sealed partial class CustomerCheckRules(Lookup lookup) : Validator<Custom
     }
 }
 
+public sealed record GuardedEntry(bool Required, bool Active)
+{
+    public int Reads { get; private set; }
+    public string Code
+    {
+        get
+        {
+            Reads++;
+            return "AB";
+        }
+    }
+}
+
+[ZenValidator]
+public sealed partial class GuardedRules : Validator<GuardedEntry>
+{
+    protected override void DefineRules(RuleBuilder<GuardedEntry> rules)
+    {
+        rules.For(m => m.Code).NotEmpty().When(m => m.Required, ApplyConditionTo.CurrentValidator)
+            .MinimumLength(3).When(m => m.Active, ApplyConditionTo.CurrentValidator);
+    }
+}
+
+[ZenValidator]
+public sealed partial class AsyncGuardedRules : Validator<GuardedEntry>
+{
+    protected override void DefineRules(RuleBuilder<GuardedEntry> rules)
+    {
+        rules.For(m => m.Code).Cascade(CascadeMode.Stop)
+            .NotEmpty().When(m => m.Required, ApplyConditionTo.CurrentValidator)
+            .MustAsync((v, ct) => new ValueTask<bool>(v.Length >= 3)).When(m => m.Active, ApplyConditionTo.CurrentValidator);
+    }
+}
+
+public interface IItems : ICollection<int>, IReadOnlyCollection<int>;
+
+public sealed class Items : List<int>, IItems
+{
+    public new string Count => "hidden";
+}
+
+public sealed record Attempt(IItems Entries, Items Values);
+
+[ZenValidator]
+public sealed partial class AttemptRules : Validator<Attempt>
+{
+    protected override void DefineRules(RuleBuilder<Attempt> rules)
+    {
+        rules.For(m => m.Entries).MinLength(1);
+        rules.For(m => m.Values).MaxLength(1);
+    }
+}
+
 public class RuleCompatibilityTests
 {
+    [Fact]
+    public void ChecksTheCollectionContractWhenCountIsAmbiguousOrHidden()
+    {
+        var result = AttemptRules.Validate(new(new Items(), [1, 2]));
+        Assert.Equal(2, result.Count);
+        Assert.Equal("Entries", result[0].PropertyName);
+        Assert.Equal("Values", result[1].PropertyName);
+    }
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task CurrentConditionsReadTheValueOnceOnlyWhenNeeded(bool required, bool active)
+    {
+        var model = new GuardedEntry(required, active);
+        Assert.Equal(!active, GuardedRules.Validate(model).IsValid);
+        Assert.Equal(required || active ? 1 : 0, model.Reads);
+        var other = new GuardedEntry(required, active);
+        Assert.Equal(!active, (await AsyncGuardedRules.ValidateAsync(other, TestContext.Current.CancellationToken)).IsValid);
+        Assert.Equal(required || active ? 1 : 0, other.Reads);
+    }
     [Fact]
     public void DisplayNameAndConstantArgumentsChangeOnlyTheMessage()
     {

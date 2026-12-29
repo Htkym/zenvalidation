@@ -337,24 +337,27 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
             Line($"if (ruleSet != {Quote(g.RuleSet)} && ruleSet != \"*\") return default;");
         foreach (var condition in g.Conditions)
             Line($"if (!({condition})) return default;");
-        Line($"var {g.Value} = {g.ValueExpression};");
+        var first = g.Steps.FirstOrDefault(s => !s.Rule!.Async) ?? asyncStep;
+        ReadValue(g, first);
         bool nonNull = false;
         foreach (var step in g.Steps.Where(s => !s.Rule!.Async))
         {
+            BeginStep(g, step, first);
             var rule = step.Rule!;
-            var test = rule.Test(g.Value, nonNull);
+            Line($"if ({rule.Test(g.Value, nonNull)}) return new(ValidationResult.FromToken(new(__base + {rule.Id})));");
             if (step.Guard != null)
-                test = $"({step.Guard}) && ({test})";
+                Line("}");
             else
                 nonNull |= rule.RequiresValue;
-            Line($"if ({test}) return new(ValidationResult.FromToken(new(__base + {rule.Id})));");
         }
-        if (asyncStep.Guard != null)
-            Line($"if (!({asyncStep.Guard})) return default;");
+        BeginStep(g, asyncStep, first);
         Line($"var pending = {asyncRule.Condition};");
         Line("if (!pending.IsCompletedSuccessfully) return __Await(pending, cancellationToken);");
         Line("bool valid = pending.Result; cancellationToken.ThrowIfCancellationRequested();");
-        Line($"return valid ? default : new(ValidationResult.FromToken(new(__base + {asyncRule.Id}))); }}");
+        Line($"return valid ? default : new(ValidationResult.FromToken(new(__base + {asyncRule.Id})));");
+        if (asyncStep.Guard != null)
+            Line("} return default;");
+        Line("}");
         Line("[global::System.Runtime.CompilerServices.AsyncMethodBuilder(typeof(global::System.Runtime.CompilerServices.PoolingAsyncValueTaskMethodBuilder<>))]");
         Line("private static async ValueTask<ValidationResult> __Await(ValueTask<bool> pending, CancellationToken token) {");
         Line("bool valid = await pending.ConfigureAwait(false); token.ThrowIfCancellationRequested();");
