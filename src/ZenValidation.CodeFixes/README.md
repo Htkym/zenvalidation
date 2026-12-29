@@ -29,7 +29,7 @@ Actions can be unavailable for linked files, duplicate validators or an existing
 
 Keep FluentValidation installed while applying `ZVAL3001`. Start with a top-level, non-generic `AbstractValidator<T>` whose only member is a public parameterless constructor. Each statement must start with `RuleFor(x => x.Member)`.
 
-The action handles simple null and empty checks, constant comparisons, length bounds, literal messages and error codes. It maps `MinimumLength` and `MaximumLength` to `MinLength` and `MaxLength`. A loop, a custom extension or an unsupported predicate keeps the whole constructor unchanged.
+The action handles simple null and empty checks, constant comparisons, length bounds, literal messages and error codes. It maps `MinimumLength` and `MaximumLength` to `MinLength` and `MaxLength`. Messages can use `{PropertyName}` or a constant supported by the preceding rule, such as `{MinLength}`. A loop, a custom extension, an unsupported predicate or a runtime placeholder such as `{PropertyValue}` keeps the whole constructor unchanged.
 
 Update callers and service registrations separately. Compare error paths, messages and codes before removing old imports and package references.
 

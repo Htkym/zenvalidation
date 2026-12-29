@@ -157,21 +157,9 @@ internal sealed partial class DslParser
     {
         if (text.IndexOf('{') < 0)
             return text;
-        return Regex.Replace(text, @"\{(PropertyName|MinLength|MaxLength|ComparisonValue)\}", match =>
-        {
-            if (match.Value == "{PropertyName}")
-                return displayName;
-            var index = (match.Value, RuleName(source)) switch
-            {
-                ("{MinLength}", "MinLength" or "Length" or "ExactLength") => 0,
-                ("{MaxLength}", "MaxLength" or "ExactLength") => 0,
-                ("{MaxLength}", "Length") => 1,
-                ("{ComparisonValue}", "Equal" or "NotEqual" or "GreaterThan" or "GreaterThanOrEqualTo" or "LessThan" or "LessThanOrEqualTo") => 0,
-                _ => -1
-            };
-            return index >= 0 && semantic.GetConstantValue(Arg(source, index), cancellation) is { HasValue: true } constant
-                ? Convert.ToString(constant.Value, CultureInfo.InvariantCulture) ?? "" : match.Value;
-        });
+        return MessageTemplate.Expand(text, displayName, RuleName(source), index =>
+            semantic.GetConstantValue(Arg(source, index), cancellation) is { HasValue: true } constant
+                ? Convert.ToString(constant.Value, CultureInfo.InvariantCulture) ?? "" : null);
     }
 
     private static string? CollectionCount(ITypeSymbol type, string value)

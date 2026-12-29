@@ -59,7 +59,7 @@ public sealed class FluentValidationMigrationAnalyzer : DiagnosticAnalyzer
             {
                 if (member.Name is not IdentifierNameSyntax || member.Expression is not InvocationExpressionSyntax previous ||
                     model.GetSymbolInfo(call, token).Symbol is not IMethodSymbol { ContainingAssembly.Name: "FluentValidation" } method ||
-                    call.ArgumentList.Arguments.Any(a => a.NameColon != null) || !Supported(method.Name, call.ArgumentList, model, token))
+                    call.ArgumentList.Arguments.Any(a => a.NameColon != null) || !Supported(method.Name, call.ArgumentList, previous, model, token))
                     return false;
                 hasRule |= method.Name is not ("WithErrorCode" or "WithMessage");
                 call = previous;
@@ -77,14 +77,29 @@ public sealed class FluentValidationMigrationAnalyzer : DiagnosticAnalyzer
         return true;
     }
 
-    private static bool Supported(string name, ArgumentListSyntax arguments, SemanticModel model, CancellationToken token)
+    private static bool CanExpand(string message, InvocationExpressionSyntax previous)
+    {
+        if (message.IndexOf('{') < 0)
+            return true;
+        while (previous.Expression is MemberAccessExpressionSyntax
+               { Name.Identifier.ValueText: "WithMessage" or "WithErrorCode", Expression: InvocationExpressionSyntax inner })
+            previous = inner;
+        if (previous.Expression is not MemberAccessExpressionSyntax rule)
+            return false;
+        var remainder = MessageTemplate.Expand(message, "", rule.Name.Identifier.ValueText, static _ => "");
+        return remainder.IndexOf('{') < 0 && remainder.IndexOf('}') < 0;
+    }
+
+    private static bool Supported(string name, ArgumentListSyntax arguments, InvocationExpressionSyntax previous,
+        SemanticModel model, CancellationToken token)
     {
         var args = arguments.Arguments;
         object? Constant(int i) => model.GetConstantValue(args[i].Expression, token).Value;
         return name switch
         {
             "NotNull" or "Null" or "NotEmpty" or "Empty" => args.Count == 0,
-            "WithErrorCode" or "WithMessage" => args.Count == 1 && Constant(0) is string,
+            "WithErrorCode" => args.Count == 1 && Constant(0) is string,
+            "WithMessage" => args.Count == 1 && Constant(0) is string message && CanExpand(message, previous),
             "MinimumLength" or "MaximumLength" => args.Count == 1 && Constant(0) is int and >= 0,
             "Length" => args.Count == 2 && Constant(0) is int min && min >= 0 && Constant(1) is int max && max >= min,
             "Equal" or "NotEqual" or "GreaterThan" or "GreaterThanOrEqualTo" or "LessThan" or "LessThanOrEqualTo" =>

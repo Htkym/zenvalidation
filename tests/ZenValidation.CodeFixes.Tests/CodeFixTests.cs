@@ -275,13 +275,14 @@ public sealed class CodeFixTests
                 public LineValidator()
                 {
                     RuleFor(x => x.Name).NotEmpty().MinimumLength(2).MaximumLength(32);
-                    RuleFor(rules => rules.Quantity).GreaterThan(0).WithErrorCode("POSITIVE");
+                    RuleFor(rules => rules.Quantity).GreaterThan(0).WithErrorCode("POSITIVE").WithMessage("{PropertyName} > {ComparisonValue}");
                 }
             }
             """, "ZVAL3001", """
                 LineValidator.IsValid(new Line("Note", 1)) && !LineValidator.IsValid(new Line("X", 1))
                 && !LineValidator.IsValid(new Line(new string('x', 33), 1))
                 && LineValidator.Validate(new Line("OK", 0))[0].ErrorCode == "POSITIVE"
+                && LineValidator.Validate(new Line("OK", 0))[0].Message == "Quantity > 0"
                 """);
     }
 
@@ -290,6 +291,8 @@ public sealed class CodeFixTests
     [InlineData("RuleFor(x => x.Name).NotEmpty().Must(s => s != \"x\");")]
     [InlineData("RuleFor(x => x.Name).NotEmpty().WithMessage(x => x.Name);")]
     [InlineData("RuleFor(x => x.Name).NotEmpty().EmailAddress();")]
+    [InlineData("RuleFor(x => x.Name).NotEmpty().WithMessage(\"Rejected {PropertyValue}\");")]
+    [InlineData("RuleFor(x => x.Name).NotEmpty().WithMessage(\"Minimum {MinLength}\");")]
     public async Task Does_not_migrate_part_of_a_constructor(string unsupported)
     {
         using var workspace = new AdhocWorkspace();
