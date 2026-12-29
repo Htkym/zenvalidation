@@ -9,7 +9,9 @@ namespace ZenValidation.SourceGenerator;
 internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
 {
     private const string Inline = "[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]";
+    private const string Hidden = "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]";
     private readonly StringBuilder _code = new();
+    private readonly string _ruleSummary = DescribeRules(d);
     private readonly bool _hasRuleSets = d.Key == null && AllGroups(d.Groups).Any(g => g.RuleSet != null);
     private string RuleSetArgument => _hasRuleSets ? ", ruleSet" : "";
     private void Line(string line) => _code.AppendLine(line);
@@ -19,6 +21,21 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
     private string Interface => Contract(d);
     private string Arguments => d.Key == null ? "in instance" : "in key, in instance";
     private string Parameters => (d.Key == null ? "" : "in " + d.Key + " key, ") + "in " + d.Model + " instance";
+
+    private static string DescribeRules(ValidatorSnapshot model)
+    {
+        var entries = new List<string>();
+        foreach (var group in AllGroups(model.Groups))
+        {
+            var names = group.Steps.Where(s => s.Loop == null).Select(s => s.Rule?.Name ?? "SetValidator");
+            var rules = string.Join(", ", names);
+            if (rules.Length > 0)
+                entries.Add($"<c>{System.Security.SecurityElement.Escape(group.Path)}</c> ({rules})");
+        }
+        return entries.Count == 0 ? "" : " Declared rules include " + string.Join(", ", entries) + ".";
+    }
+
+    private void Summary(string action) => Line($"/// <summary>{action}{_ruleSummary}</summary>");
 
     public static string Register(ValidatorSnapshot model)
     {
@@ -144,14 +161,17 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         for (int i = 0; i < d.Members.Count; i++)
             Line($"public static readonly {token} @{d.Members[i]} = new({i}, {Quote(d.Members[i])});");
         Line("}");
+        Summary("Looks up a model property by name.");
         Line($"public {Modifier}bool TryGetPropertyToken(ReadOnlySpan<char> propertyName, out {token} token) {{ switch (propertyName) {{");
         foreach (var name in d.Members)
             Line($"case {Quote(name)}: token = Members.@{name}; return true;");
         Line("default: token = default; return false; } }");
         Line($"private static readonly string[] __names = [{string.Join(", ", d.Members.Select(Quote))}];");
         const string attr = "[global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)]";
+        Summary("Looks up a model property by its identifier.");
         Line($"public {Modifier}bool TryGetPropertyName(ushort propertyId, {attr} out string? propertyName) {{");
         Line("propertyName = propertyId < __names.Length ? __names[propertyId] : null; return propertyName != null; }");
+        Summary("Returns the properties to revalidate after a change.");
         Line($"public {Modifier}PropertyMask GetAffectedMask(PropertyMask changed) {{");
         if (d.Full || d.Members.Count > 128)
             Line("return changed.IsEmpty ? changed : PropertyMask.All;");
@@ -169,6 +189,7 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         Line("}");
         if (d.Static)
         {
+            Line(Hidden);
             Line("public static PropertyMask GetAffectedMaskStatic(PropertyMask changed) => GetAffectedMask(changed);");
             Line($"PropertyMask {Interface}.GetAffectedMask(PropertyMask changed) => GetAffectedMask(changed);");
             Line($"bool {Interface}.TryGetPropertyToken(ReadOnlySpan<char> propertyName, out {token} token) => TryGetPropertyToken(propertyName, out token);");
@@ -203,6 +224,7 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         var internalParameter = _hasRuleSets ? ruleArg : "";
         void BeginCheck(string result, string name)
         {
+            Summary(name == "IsValid" ? "Returns whether the selected rules pass." : "Collects all failures from the selected rules.");
             var signature = $"public {Modifier}{result} {name}({Parameters}{ruleSet})";
             if (d.ReferenceModel && d.Key == null && (flat || indexed))
             {
@@ -242,13 +264,16 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
                 WriteGroups(d.Groups, Mode.Full);
                 Line("return written <= 1 ? ValidationResult.FromToken(first) : ValidationResult.FromTokens(first, tokens[..(written - 1)]); } finally { if (rented != null) global::System.Buffers.ArrayPool<ValidationToken>.Shared.Return(rented); } }");
             }
+            Summary("Stops at the first failing rule.");
             Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) {{");
             WriteGroups(d.Groups, Mode.First);
             Line("return default; }");
         }
         else
         {
+            Summary("Collects all failures from the selected rules.");
             Line($"public {Modifier}ValidationResult Validate({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, false{rs});");
+            Summary("Stops at the first failing rule.");
             Line($"public {Modifier}ValidationResult ValidateFirst({Parameters}{ruleSet}) => __Collect({Arguments}, PropertyMask.All, true{rs});");
         }
         if (!flat && (!simple || d.Key == null))
@@ -257,6 +282,7 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
             Line($"var buf = new ValidationBuffer(stackalloc ValidationToken[{(d.Rules.Count <= 8 && d.ChildCount == 0 && d.Groups.All(g => g.Steps.All(s => s.Loop == null)) ? 8 : 16)}], failFast);");
             Line($"try {{ AppendErrors({Arguments}, ref buf, mask{rs}); return buf.ToResult(); }} finally {{ buf.Dispose(); }} }}");
         }
+        Line(Hidden);
         Line($"public {Modifier}void AppendErrors({Parameters}, ref ValidationBuffer buf, PropertyMask mask{ruleArg}) {{");
         WriteGroups(d.Groups, Mode.Sync);
         Line("}");
@@ -267,6 +293,7 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         }
         if (d.Key != null)
             return;
+        Summary("Validates the properties selected by the mask.");
         if (flat)
         {
             Line($"public {Modifier}ValidationResult ValidateMask({Parameters}, PropertyMask targetMask{ruleSet}) {{ var mask = targetMask; ulong failures = 0;");
@@ -275,6 +302,7 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         }
         else
             Line($"public {Modifier}ValidationResult ValidateMask({Parameters}, PropertyMask targetMask{ruleSet}) => __Collect({Arguments}, targetMask, false, ruleSet);");
+        Summary("Writes failures to the supplied span and returns the total failure count.");
         Line($"public {Modifier}int ValidateTokens({Parameters}, Span<ValidationToken> destination{ruleSet}) {{");
         if (simple)
         {
@@ -286,8 +314,11 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
             Line("var buf = new ValidationBuffer(destination, truncate: true); AppendErrors(in instance, ref buf, PropertyMask.All, ruleSet); return buf.Count; }");
         if (!d.Static)
             return;
+        Line(Hidden);
         Line($"public static bool IsValidStatic({Parameters}) => IsValid(in instance);");
+        Line(Hidden);
         Line($"public static ValidationResult ValidateStatic({Parameters}, bool failFast = false) => failFast ? ValidateFirst(in instance) : Validate(in instance);");
+        Line(Hidden);
         Line($"public static int ValidateTokensStatic({Parameters}, Span<ValidationToken> destination) => ValidateTokens(in instance, destination);");
         Line($"ValidationResult {Interface}.ValidateFirst({Parameters}{ruleArg}) => ValidateFirst(in instance, ruleSet);");
         Line($"ValidationResult {Interface}.ValidateMask({Parameters}, PropertyMask targetMask{ruleArg}) => ValidateMask(in instance, targetMask, ruleSet);");
@@ -342,6 +373,12 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
         foreach (var name in methods)
         {
             var mask = name == "ValidateMaskAsync";
+            Summary(name switch
+            {
+                "ValidateFirstAsync" => "Stops at the first failing rule, including asynchronous rules.",
+                "ValidateMaskAsync" => "Validates the selected properties, including asynchronous rules.",
+                _ => "Collects failures from synchronous and asynchronous rules."
+            });
             var signature = input + (mask ? ", PropertyMask targetMask" : "");
             Line($"public {Modifier}ValueTask<ValidationResult> {name}({signature}{defaults}) => __Run({args}, {(mask ? "targetMask" : "PropertyMask.All")}, {(name == "ValidateFirstAsync" ? "true" : "false")}{pass});");
             if (d.Static)

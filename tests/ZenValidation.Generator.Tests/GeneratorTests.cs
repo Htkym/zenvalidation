@@ -88,6 +88,23 @@ public class GeneratorTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EditorShowsDeclaredRulesAndHidesPlumbing()
+    {
+        var compilation = Compile("rules.For(m => m.Code).NotEmpty().MinimumLength(2);");
+        CSharpGeneratorDriver.Create(new ZenValidationGenerator()).RunGeneratorsAndUpdateCompilation(compilation, out var generated,
+            out _, TestContext.Current.CancellationToken);
+        var validator = generated.GetTypeByMetadataName("Sample")!;
+        var docs = Assert.Single(validator.GetMembers("Validate")).GetDocumentationCommentXml(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Contains("<c>Code</c> (NotEmpty, MinLength)", docs);
+        foreach (var name in new[] { "AppendErrors", "ValidateStatic", "ValidateTokensStatic", "GetAffectedMaskStatic", "IsValidStatic" })
+        {
+            var attributes = Assert.Single(validator.GetMembers(name)).GetAttributes();
+            var hidden = Assert.Single(attributes, a => a.AttributeClass?.Name == "EditorBrowsableAttribute");
+            Assert.Equal((int)System.ComponentModel.EditorBrowsableState.Never, hidden.ConstructorArguments[0].Value);
+        }
+    }
+
+    [Fact]
     public void UnrelatedChangesReuseOutputAndDependentChangesInvalidateIt()
     {
         var compilation = Compile("rules.For(m => m.Code).NotEmpty();");
