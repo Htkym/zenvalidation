@@ -11,14 +11,14 @@ internal sealed partial class DslParser
 {
     private Rule Check(Group g, ITypeSymbol property, InvocationExpressionSyntax call)
     {
-        var name = Name(call);
+        var name = RuleName(call);
         var v = g.Value;
         var nullable = property is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T };
         var type = nullable ? ((INamedTypeSymbol)property).TypeArguments[0] : property;
         var value = nullable ? v + ".Value" : v;
         var guard = nullable || type.IsReferenceType ? v + " is not null && " : "";
         var id = _definition.Rules.Count;
-        Rule Make(string condition, string description, bool skipNull = false) => new(id, g, name, condition, $"'{g.Member}' {description}.")
+        Rule Make(string condition, string description, bool skipNull = false) => new(id, g, name, condition, $"'{g.DisplayName}' {description}.")
         {
             SkipNull = skipNull && (nullable || type.IsReferenceType)
         };
@@ -34,13 +34,14 @@ internal sealed partial class DslParser
                 return nullRule;
             case "Empty":
             case "NotEmpty":
-                var empty = Empty(property, v);
+                var count = CollectionCount(property, v);
+                var empty = Empty(property, v, count);
                 var nonempty = name == "NotEmpty";
                 var emptyRule = Make(nonempty ? empty : "!(" + empty + ")", nonempty ? "must not be empty" : "must be empty");
                 if (nonempty)
                 {
                     emptyRule.Constraints["IsRequired"] = "true";
-                    if (property.SpecialType == SpecialType.System_String || property is IArrayTypeSymbol || CollectionKind(property) != "Enumerable")
+                    if (property.SpecialType == SpecialType.System_String || property is IArrayTypeSymbol || count != null || CollectionKind(property) == "Immutable")
                         emptyRule.Constraints["MinLength"] = "1";
                 }
                 return emptyRule;
@@ -52,10 +53,16 @@ internal sealed partial class DslParser
                 var max = name == "MinLength" ? int.MaxValue : Integer(Arg(call, name == "Length" ? 1 : 0));
                 if (min < 0 || max < min)
                     throw new Unsupported(5, call);
-                var test = min == 0 ? $"{v}!.Length > {max}" : max == int.MaxValue ? $"{v}!.Length < {min}" :
-                    $"unchecked((uint)({v}!.Length - {min})) > {max - min}U";
-                var length = Make(test, min == 0 ? $"must be {max} characters or fewer" :
-                    max == int.MaxValue ? $"must have at least {min} characters" : $"must have between {min} and {max} characters", skipNull: true);
+                var target = nullable ? v + "!.Value" : v + "!";
+                var size = CollectionCount(type, target);
+                if (size == null && type is not IArrayTypeSymbol && type.GetMembers("Length").Length == 0)
+                    throw new Unsupported(2, call);
+                size ??= target + ".Length";
+                var unit = type.SpecialType == SpecialType.System_String ? "characters" : "items";
+                var test = min == 0 ? $"{size} > {max}" : max == int.MaxValue ? $"{size} < {min}" :
+                    $"unchecked((uint)({size} - {min})) > {max - min}U";
+                var length = Make(test, min == 0 ? $"must be {max} {unit} or fewer" :
+                    max == int.MaxValue ? $"must have at least {min} {unit}" : $"must have between {min} and {max} {unit}", skipNull: true);
                 if (min > 0)
                     length.Constraints["MinLength"] = min.ToString(CultureInfo.InvariantCulture);
                 if (max < int.MaxValue)
@@ -80,7 +87,13 @@ internal sealed partial class DslParser
                     _definition.Helpers.Add($"private static readonly global::System.Text.RegularExpressions.Regex {regex} = new({Quote(pattern)}, global::System.Text.RegularExpressions.RegexOptions.None, global::System.TimeSpan.FromSeconds(1));");
                 }
                 else
-                    regex = Helper(Arg(call));
+                {
+                    var factory = Arg(call);
+                    regex = Helper(factory);
+                    if (semantic.GetSymbolInfo(factory, cancellation).Symbol is IMethodSymbol method)
+                        pattern = method.GetAttributes().FirstOrDefault(a => a.AttributeClass?.ToDisplayString() ==
+                            "System.Text.RegularExpressions.GeneratedRegexAttribute")?.ConstructorArguments.FirstOrDefault().Value as string;
+                }
                 var match = Make($"!{regex}.IsMatch({v}.AsSpan())", "has an invalid format", skipNull: true);
                 if (pattern != null)
                     match.Constraints["Pattern"] = Quote(pattern);
@@ -93,6 +106,13 @@ internal sealed partial class DslParser
                 var trim = call.ArgumentList.Arguments.Count == 3 ? Constant(Arg(call, 2)) : "false";
                 return Make(guard + $"global::ZenValidation.Internal.ZenDecimalRules.ExceedsPrecisionScale({value}, {precision}, {scale}, {trim})",
                     $"must fit precision {precision} and scale {scale}");
+            case "IsEnumName":
+                if (type.SpecialType != SpecialType.System_String ||
+                    semantic.GetSymbolInfo(call, cancellation).Symbol is not IMethodSymbol enumMethod ||
+                    enumMethod.TypeArguments[0] is not { TypeKind: TypeKind.Enum } enumType)
+                    throw new Unsupported(2, call);
+                var names = enumType.GetMembers().OfType<IFieldSymbol>().Where(f => f.HasConstantValue).Select(f => Quote(f.Name)).ToArray();
+                return Make(guard + (names.Length == 0 ? "true" : $"{v} is not ({string.Join(" or ", names)})"), "is not a defined name");
             case "IsInEnum":
                 if (type.TypeKind != TypeKind.Enum)
                     throw new Unsupported(2, call);
@@ -108,7 +128,10 @@ internal sealed partial class DslParser
             case "MustMatch":
                 return Make("!" + Helper(Arg(call), v, g.Instance), "does not match the message");
             case "MustAsync":
-                return Make(Helper(Arg(call), g.Instance, v, "cancellationToken"), "is invalid");
+                var asyncPredicate = (INamedTypeSymbol)semantic.GetTypeInfo(Arg(call), cancellation).ConvertedType!;
+                var asyncArgs = asyncPredicate.DelegateInvokeMethod?.Parameters.Length == 2
+                    ? new[] { v, "cancellationToken" } : [g.Instance, v, "cancellationToken"];
+                return Make(Helper(Arg(call), asyncArgs), "is invalid");
             case "Equal":
             case "NotEqual":
             case "GreaterThan":
@@ -123,7 +146,50 @@ internal sealed partial class DslParser
         }
     }
 
-    private static string Empty(ITypeSymbol type, string value)
+    private static string RuleName(InvocationExpressionSyntax call) => Name(call) switch
+    {
+        "MinimumLength" => "MinLength",
+        "MaximumLength" => "MaxLength",
+        var name => name
+    };
+
+    private string ExpandMessage(string text, string displayName, InvocationExpressionSyntax source)
+    {
+        if (text.IndexOf('{') < 0)
+            return text;
+        return Regex.Replace(text, @"\{(PropertyName|MinLength|MaxLength|ComparisonValue)\}", match =>
+        {
+            if (match.Value == "{PropertyName}")
+                return displayName;
+            var index = (match.Value, RuleName(source)) switch
+            {
+                ("{MinLength}", "MinLength" or "Length" or "ExactLength") => 0,
+                ("{MaxLength}", "MaxLength" or "ExactLength") => 0,
+                ("{MaxLength}", "Length") => 1,
+                ("{ComparisonValue}", "Equal" or "NotEqual" or "GreaterThan" or "GreaterThanOrEqualTo" or "LessThan" or "LessThanOrEqualTo") => 0,
+                _ => -1
+            };
+            return index >= 0 && semantic.GetConstantValue(Arg(source, index), cancellation) is { HasValue: true } constant
+                ? Convert.ToString(constant.Value, CultureInfo.InvariantCulture) ?? "" : match.Value;
+        });
+    }
+
+    private static string? CollectionCount(ITypeSymbol type, string value)
+    {
+        if (type is not INamedTypeSymbol named || type.SpecialType == SpecialType.System_String || CollectionKind(type) == "Immutable")
+            return null;
+        var collection = new[] { named }.Concat(type.AllInterfaces).FirstOrDefault(i =>
+            i.OriginalDefinition.ToDisplayString() is "System.Collections.Generic.ICollection<T>" or
+                "System.Collections.Generic.IReadOnlyCollection<T>" or "System.Collections.ICollection");
+        if (collection == null)
+            return null;
+        if (type.TypeKind == TypeKind.Interface || named.FindImplementationForInterfaceMember(collection.GetMembers("Count")[0])
+            is IPropertySymbol { DeclaredAccessibility: Accessibility.Public, Name: "Count" })
+            return value + ".Count";
+        return $"(({collection.ToDisplayString(CollectionTypeFormat)}){value}).Count";
+    }
+
+    private static string Empty(ITypeSymbol type, string value, string? count)
     {
         if (type.SpecialType == SpecialType.System_String)
             return $"global::ZenValidation.Internal.ZenTextRules.IsBlank({value})";
@@ -133,14 +199,11 @@ internal sealed partial class DslParser
             return $"{value} is null or {{ Length: 0 }}";
         if (CollectionKind(type) == "Immutable")
             return $"{value}.IsDefaultOrEmpty";
-        if (type is INamedTypeSymbol named)
-        {
-            var interfaces = named.AllInterfaces.Concat(new[] { named }).Select(i => i.OriginalDefinition.ToDisplayString()).ToArray();
-            if (interfaces.Any(t => t is "System.Collections.Generic.ICollection<T>" or "System.Collections.Generic.IReadOnlyCollection<T>"))
-                return $"{(type.IsReferenceType ? value + " is null || " : "")}{value}.Count == 0";
-            if (interfaces.Contains("System.Collections.Generic.IEnumerable<T>"))
-                return $"{(type.IsReferenceType ? value + " is null || " : "")}!global::System.Linq.Enumerable.Any({value})";
-        }
+        if (count != null)
+            return $"{(type.IsReferenceType ? value + " is null || " : "")}{count} == 0";
+        if (type is INamedTypeSymbol named && (named.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T ||
+            type.AllInterfaces.Any(i => i.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)))
+            return $"{(type.IsReferenceType ? value + " is null || " : "")}!global::System.Linq.Enumerable.Any({value})";
         return $"global::System.Collections.Generic.EqualityComparer<{TypeName(type)}>.Default.Equals({value}, default)";
     }
 
@@ -182,7 +245,7 @@ internal sealed partial class DslParser
             _issues.Add(Issue.At(9, arg));
         var rhs = path == null ? Constant(arg) : Access(g.Instance, path);
         var nameOfArg = path ?? Convert.ToString(semantic.GetConstantValue(arg, cancellation).Value, CultureInfo.InvariantCulture) ?? rhs;
-        Rule Make(string condition, string description) => new(_definition.Rules.Count, g, name, condition, $"'{g.Member}' {description}.");
+        Rule Make(string condition, string description) => new(_definition.Rules.Count, g, name, condition, $"'{g.DisplayName}' {description}.");
         if (name is "Equal" or "NotEqual")
             return Make((name == "Equal" ? "!" : "") + $"global::System.Collections.Generic.EqualityComparer<{TypeName(type)}>.Default.Equals({v}, {rhs})",
                 (name == "Equal" ? "must equal" : "must not equal") + $" '{nameOfArg}'");

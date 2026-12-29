@@ -60,6 +60,8 @@ internal sealed partial class ValidatorEmitter
                     Line($"if ({count} == before{g.Value}) {{");
                 if (_hasRuleSets && nestedSets && step.Loop == null)
                     Line($"if ({selected}) {{");
+                if (step.Guard != null)
+                    Line($"if ({step.Guard}) {{");
                 if (step.Loop != null)
                     WriteLoop(g, step.Loop, mode);
                 else if (step.Child != null)
@@ -68,9 +70,11 @@ internal sealed partial class ValidatorEmitter
                 {
                     var rule = step.Rule!;
                     WriteRule(g, rule, mode, nonNull);
-                    if (g.Stop || mode is Mode.Boolean or Mode.First)
+                    if (step.Guard == null && (g.Stop || mode is Mode.Boolean or Mode.First))
                         nonNull |= rule.RequiresValue;
                 }
+                if (step.Guard != null)
+                    Line("}");
                 if (_hasRuleSets && nestedSets && step.Loop == null)
                     Line("}");
                 if (cascade && i > 0)

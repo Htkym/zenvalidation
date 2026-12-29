@@ -96,10 +96,10 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
                     Line($"private static readonly ValidationChildPath __path{child.Id} = new({g.Root}, {Quote(g.Path)}, {g.Indices.Count});");
 
         Line($"public static global::ZenValidation.ValidationSchema<{d.Model}> Schema {{ get; }} = new(__rules, [");
-        foreach (var byRoot in d.Groups.Where(g => g.Conditions.Count == 0 && g.RuleSet == null && !g.Path.Contains(".")).GroupBy(g => g.Root))
+        foreach (var byRoot in d.Groups.Where(g => g.Conditions.Count == 0 && g.RuleSet == null && !g.Path.Contains(".") && g.Steps.Any(s => s.Guard == null)).GroupBy(g => g.Root))
         {
             var constraints = new Dictionary<string, string>();
-            foreach (var r in byRoot.SelectMany(g => g.Steps).Select(s => s.Rule).Where(r => r != null))
+            foreach (var r in byRoot.SelectMany(g => g.Steps).Where(s => s.Guard == null).Select(s => s.Rule).Where(r => r != null))
             {
                 foreach (var c in r!.Constraints)
                 {
@@ -297,7 +297,8 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
     private void SingleAsync(string input, string options)
     {
         var g = d.Groups[0];
-        var asyncRule = d.Rules.Single(r => r.Async);
+        var asyncStep = g.Steps.Single(s => s.Rule!.Async);
+        var asyncRule = asyncStep.Rule!;
         Line($"private {Modifier}ValueTask<ValidationResult> __Run({input}, PropertyMask mask, bool failFast{options}) {{");
         Line("cancellationToken.ThrowIfCancellationRequested();");
         Line($"if (!({Mask(g.Root, "mask")})) return default;");
@@ -307,11 +308,18 @@ internal sealed partial class ValidatorEmitter(ValidatorSnapshot d)
             Line($"if (!({condition})) return default;");
         Line($"var {g.Value} = {g.ValueExpression};");
         bool nonNull = false;
-        foreach (var r in d.Rules.Where(r => !r.Async))
+        foreach (var step in g.Steps.Where(s => !s.Rule!.Async))
         {
-            Line($"if ({r.Test(g.Value, nonNull)}) return new(ValidationResult.FromToken(new(__base + {r.Id})));");
-            nonNull |= r.RequiresValue;
+            var rule = step.Rule!;
+            var test = rule.Test(g.Value, nonNull);
+            if (step.Guard != null)
+                test = $"({step.Guard}) && ({test})";
+            else
+                nonNull |= rule.RequiresValue;
+            Line($"if ({test}) return new(ValidationResult.FromToken(new(__base + {rule.Id})));");
         }
+        if (asyncStep.Guard != null)
+            Line($"if (!({asyncStep.Guard})) return default;");
         Line($"var pending = {asyncRule.Condition};");
         Line("if (!pending.IsCompletedSuccessfully) return __Await(pending, cancellationToken);");
         Line("bool valid = pending.Result; cancellationToken.ThrowIfCancellationRequested();");
