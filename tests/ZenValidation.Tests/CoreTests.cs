@@ -32,6 +32,46 @@ public class CoreTests
     }
 
     [Fact]
+    public void FilteringFindsTheFirstErrorAfterAdvisories()
+    {
+        int id = ValidationDescriptorRegistry.RegisterBlock([
+            new(1, "Amount", "Amount", "Low", "Low amount", severity: ValidationSeverity.Warning),
+            new(1, "Amount", "Amount", "Negative", "Negative amount")]);
+        var buffer = new ValidationBuffer(stackalloc ValidationToken[3]);
+        buffer.Add(id);
+        buffer.AddDynamic(id + 1, "Refund required");
+        buffer.Add(id + 1);
+        Assert.Equal(["Refund required", "Negative amount"], buffer.ToResult().ToDictionary()["Amount"]);
+    }
+
+    [Fact]
+    public void TwoIndexPathsPreserveCompositeFormatting()
+    {
+        const string template = "{{Rows}}[{1:D3}].Cells[{0,4}].Value{1}";
+        int id = ValidationDescriptorRegistry.RegisterBlock([
+            new(1, "Value", template, "Invalid", "Invalid", 2),
+            new(2, "Bad", "{2}", "Invalid", "Invalid", 2)]);
+        var error = ValidationResult.FromToken(new(id + 1, 1, 2))[0];
+        Assert.Throws<FormatException>(() => error.PropertyPath);
+        var previous = CultureInfo.CurrentCulture;
+        var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        culture.NumberFormat.NegativeSign = "~";
+        try
+        {
+            CultureInfo.CurrentCulture = culture;
+            Gen.Select(Gen.Int, Gen.Int).Sample((first, second) =>
+            {
+                var result = ValidationResult.FromToken(new(id, first, second));
+                return result[0].PropertyPath == string.Format(template, first, second);
+            }, iter: 10_000);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+        }
+    }
+
+    [Fact]
     public void BlankTextMatchesUnicodeWhiteSpace()
     {
         Assert.True(ZenTextRules.IsBlank(null));
