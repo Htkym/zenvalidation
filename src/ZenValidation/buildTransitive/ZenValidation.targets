@@ -6,7 +6,7 @@
     </PropertyGroup>
   </Target>
   <ItemGroup Condition="'$(CompilerGeneratedFilesOutputPath)' != ''">
-    <Compile Remove="$(CompilerGeneratedFilesOutputPath)/*/*/*.cs" />
+    <Compile Remove="$(CompilerGeneratedFilesOutputPath)/ZenValidation.SourceGenerator/**/*.g.cs" />
   </ItemGroup>
   <Target Name="_ZenValidationCleanPlan" BeforeTargets="CoreClean" DependsOnTargets="_ZenValidationPlanPath" Condition="'$(DesignTimeBuild)' != 'true'">
     <Delete Files="$(_ZenValidationReport)" Condition="Exists('$(_ZenValidationReport)')" />

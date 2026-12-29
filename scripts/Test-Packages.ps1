@@ -78,6 +78,10 @@ $di
         }
         dotnet clean "$app/Example.csproj" -c Release
         if (Get-ChildItem "$app/obj" -Recurse -Filter ZenValidationPlan.md) { throw "Stale validation plan" }
+        New-Item -ItemType Directory -Path "$app/Generated/Client/Models" -Force | Out-Null
+        "internal sealed class ClientDto;" | Set-Content "$app/Generated/Client/Models/ClientDto.cs"
+        "internal sealed record RequestBody(ClientDto Data);" | Set-Content "$app/RequestBody.cs"
+        dotnet build "$app/Example.csproj" -c Release -f net10.0 --no-restore -p:CompilerGeneratedFilesOutputPath=Generated
     }
 }
 
