@@ -1,7 +1,7 @@
 # Session ordering
 
 A late failure must never replace a newer successful edit to the same field.
-Run `spock check --exact tests/ZenValidation.Tests/Models/ValidationSession.spock` with Spock 0.20.0.
+Run `spock check --exact tests/ZenValidation.Tests/Models/ValidationSession.spock` with Spock 0.21.0.
 
 | Action | ValidationSession operation |
 | --- | --- |
